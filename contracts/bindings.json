@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "shadowed",
+      "originals": [{"id": "scope-a", "spelling": "GridSize", "category": "parameter"}, {"id": "scope-b", "spelling": "GridSize", "category": "parameter"}],
+      "bindings": [{"id": "scope-b", "spelling": "GridSize", "category": "parameter"}],
+      "approved": [],
+      "expected": ["missing", "match"]
+    },
+    {
+      "id": "stable-order",
+      "originals": [{"id": "scope-a", "spelling": "GridSize", "category": "parameter"}, {"id": "scope-b", "spelling": "GridSize", "category": "parameter"}],
+      "bindings": [{"id": "scope-b", "spelling": "GridSize", "category": "parameter"}, {"id": "scope-a", "spelling": "gridsize", "category": "parameter"}],
+      "approved": [],
+      "expected": ["renamed", "match"]
+    },
+    {
+      "id": "moved-role",
+      "originals": [{"id": "scope-a", "spelling": "GridSize", "category": "parameter"}],
+      "bindings": [{"id": "scope-a", "spelling": "GridSize", "category": "local"}],
+      "approved": [],
+      "expected": ["category_mismatch"]
+    },
+    {
+      "id": "collision",
+      "originals": [{"id": "scope-a", "spelling": "GridSize", "category": "parameter"}],
+      "bindings": [{"id": "scope-a", "spelling": "GridSize", "category": "parameter"}, {"id": "scope-a", "spelling": "gridsize", "category": "parameter"}],
+      "approved": [],
+      "expected": ["ambiguous"]
+    },
+    {
+      "id": "recorded-alias",
+      "originals": [{"id": "scope-a", "spelling": "GridSize", "category": "parameter"}],
+      "bindings": [{"id": "scope-a", "spelling": "gridsize", "category": "parameter", "exception": "approved-alias"}],
+      "approved": ["approved-alias"],
+      "expected": ["exception"]
+    },
+    {
+      "id": "alias-wrong-role",
+      "originals": [{"id": "scope-a", "spelling": "GridSize", "category": "parameter"}],
+      "bindings": [{"id": "scope-a", "spelling": "gridsize", "category": "local", "exception": "approved-alias"}],
+      "approved": ["approved-alias"],
+      "expected": ["category_mismatch"]
+    },
+    {
+      "id": "unapproved-alias",
+      "originals": [{"id": "scope-a", "spelling": "GridSize", "category": "parameter"}],
+      "bindings": [{"id": "scope-a", "spelling": "gridsize", "category": "parameter", "exception": "approved-alias"}],
+      "approved": [],
+      "expected": "invalid"
+    },
+    {
+      "id": "unbound-id",
+      "originals": [{"id": "scope-a", "spelling": "GridSize", "category": "parameter"}],
+      "bindings": [{"id": "scope-b", "spelling": "GridSize", "category": "parameter"}],
+      "approved": [],
+      "expected": "invalid"
+    },
+    {
+      "id": "duplicate-id",
+      "originals": [{"id": "scope-a", "spelling": "GridSize", "category": "parameter"}, {"id": "scope-a", "spelling": "GridSize", "category": "parameter"}],
+      "bindings": [{"id": "scope-a", "spelling": "GridSize", "category": "parameter"}],
+      "approved": [],
+      "expected": "invalid"
+    },
+    {
+      "id": "empty-spelling",
+      "originals": [{"id": "scope-a", "spelling": "GridSize", "category": "parameter"}],
+      "bindings": [{"id": "scope-a", "spelling": "", "category": "parameter"}],
+      "approved": [],
+      "expected": "invalid"
+    }
+  ]
+}

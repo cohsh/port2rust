@@ -1,0 +1,11 @@
+{
+  "mode": "handwritten",
+  "requests": [],
+  "completed": [],
+  "expected_outputs": {},
+  "outputs": {},
+  "required": ["small", "large"],
+  "observed": [["small", "pass"], ["large", "pass"]],
+  "current_run": true,
+  "declarations": "pass"
+}

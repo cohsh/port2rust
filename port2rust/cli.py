@@ -1,0 +1,76 @@
+"""Read one JSON request and emit a single JSON result."""
+
+import argparse
+import json
+import math
+from pathlib import Path
+import re
+import struct
+import sys
+
+from . import Rule, check_bindings, compare_f64, evaluate, summarize
+from ._validation import fields, text
+from .comparison import _decode
+
+
+def _word(value):
+    if not re.fullmatch("[0-9a-f]{16}", text(value)):
+        raise ValueError("Expected a 16-digit lowercase hexadecimal word")
+    return int(value, 16)
+
+
+def _unique(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("Duplicate JSON key")
+    return obj
+
+
+def _compare(data):
+    fields(data, ("reference", "candidate", "rule", "exact_zero"))
+    raw = data["rule"]
+    fields(raw, ("kind",), ("tolerance", "atol", "rtol"))
+    rule = Rule(raw["kind"], **{k: _decode(_word(v)) for k, v in raw.items() if k != "kind"})
+    result = compare_f64(
+        _word(data["reference"]), _word(data["candidate"]), rule=rule, exact_zero=data["exact_zero"]
+    )
+    output = {"status": result.status, "error": None}
+    if math.isfinite(result.error):
+        output["error"] = struct.pack(">d", result.error).hex()
+    else:
+        output["error_class"] = "nan" if math.isnan(result.error) else "infinity"
+    return output, result.passed
+
+
+def dispatch(command, data):
+    if command == "compare":
+        return _compare(data)
+    if command == "inventory":
+        return summarize(**fields(data, ("units", "mappings"))), True
+    if command == "bindings":
+        findings = check_bindings(**fields(data, ("originals", "bindings", "approved")))
+        return findings, all(item in ("match", "exception") for item in findings)
+    if command == "workflow":
+        result = evaluate(data)
+        return result, result["eligible"]
+    raise ValueError("Unknown command")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="port2rust", description=__doc__)
+    parser.add_argument("command", choices=("compare", "inventory", "bindings", "workflow"))
+    parser.add_argument("request", nargs="?", default="-", help="JSON file, or - for standard input")
+    options = parser.parse_args(argv)
+    try:
+        raw = (
+            sys.stdin.read()
+            if options.request == "-"
+            else Path(options.request).read_text(encoding="utf-8")
+        )
+        result, passed = dispatch(options.command, json.loads(raw, object_pairs_hook=_unique))
+        print(json.dumps(result, allow_nan=False))
+        return 0 if passed else 1
+    except OSError:
+        parser.error("Cannot read the request or write the result")
+    except ValueError as exc:
+        parser.error(str(exc))

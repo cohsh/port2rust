@@ -1,0 +1,341 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "equal",
+      "reference": "c000000000000000",
+      "candidate": "c000000000000000",
+      "rule": {
+        "kind": "absolute_relative",
+        "atol": "0000000000000000",
+        "rtol": "0000000000000000"
+      },
+      "exact_zero": false,
+      "expected": {
+        "status": "match",
+        "error": "0000000000000000"
+      }
+    },
+    {
+      "id": "inclusive",
+      "reference": "3ff0000000000000",
+      "candidate": "3ff4000000000000",
+      "rule": {
+        "kind": "absolute_relative",
+        "atol": "3fc0000000000000",
+        "rtol": "3fc0000000000000"
+      },
+      "exact_zero": false,
+      "expected": {
+        "status": "match",
+        "error": "3fd0000000000000"
+      }
+    },
+    {
+      "id": "above",
+      "reference": "3ff0000000000000",
+      "candidate": "3ff4000000000001",
+      "rule": {
+        "kind": "absolute_relative",
+        "atol": "3fc0000000000000",
+        "rtol": "3fc0000000000000"
+      },
+      "exact_zero": false,
+      "expected": {
+        "status": "outside_tolerance",
+        "error": "3fd0000000000004"
+      }
+    },
+    {
+      "id": "oriented-forward",
+      "reference": "3ff0000000000000",
+      "candidate": "4000000000000000",
+      "rule": {
+        "kind": "absolute_relative",
+        "atol": "0000000000000000",
+        "rtol": "3fe0000000000000"
+      },
+      "exact_zero": false,
+      "expected": {
+        "status": "outside_tolerance",
+        "error": "3ff0000000000000"
+      }
+    },
+    {
+      "id": "oriented-reverse",
+      "reference": "4000000000000000",
+      "candidate": "3ff0000000000000",
+      "rule": {
+        "kind": "absolute_relative",
+        "atol": "0000000000000000",
+        "rtol": "3fe0000000000000"
+      },
+      "exact_zero": false,
+      "expected": {
+        "status": "match",
+        "error": "3ff0000000000000"
+      }
+    },
+    {
+      "id": "either-sign",
+      "reference": "0000000000000000",
+      "candidate": "8000000000000000",
+      "rule": {
+        "kind": "absolute_relative",
+        "atol": "0000000000000000",
+        "rtol": "0000000000000000"
+      },
+      "exact_zero": false,
+      "expected": {
+        "status": "match",
+        "error": "0000000000000000"
+      }
+    },
+    {
+      "id": "strict-sign",
+      "reference": "0000000000000000",
+      "candidate": "8000000000000000",
+      "rule": {
+        "kind": "scaled",
+        "tolerance": "3fe0000000000000"
+      },
+      "exact_zero": true,
+      "expected": {
+        "status": "zero_mismatch",
+        "error": "0000000000000000"
+      }
+    },
+    {
+      "id": "strict-same",
+      "reference": "8000000000000000",
+      "candidate": "8000000000000000",
+      "rule": {
+        "kind": "scaled",
+        "tolerance": "0000000000000000"
+      },
+      "exact_zero": true,
+      "expected": {
+        "status": "match",
+        "error": "0000000000000000"
+      }
+    },
+    {
+      "id": "strict-left",
+      "reference": "0000000000000000",
+      "candidate": "0000000000000001",
+      "rule": {
+        "kind": "scaled",
+        "tolerance": "3fe0000000000000"
+      },
+      "exact_zero": true,
+      "expected": {
+        "status": "zero_mismatch",
+        "error": "0000000000000001"
+      }
+    },
+    {
+      "id": "strict-right",
+      "reference": "0000000000000001",
+      "candidate": "0000000000000000",
+      "rule": {
+        "kind": "scaled",
+        "tolerance": "3fe0000000000000"
+      },
+      "exact_zero": true,
+      "expected": {
+        "status": "zero_mismatch",
+        "error": "0000000000000001"
+      }
+    },
+    {
+      "id": "subnormal",
+      "reference": "0000000000000000",
+      "candidate": "0000000000000001",
+      "rule": {
+        "kind": "scaled",
+        "tolerance": "0000000000000001"
+      },
+      "exact_zero": false,
+      "expected": {
+        "status": "match",
+        "error": "0000000000000001"
+      }
+    },
+    {
+      "id": "strict-nonzero",
+      "reference": "3ff0000000000000",
+      "candidate": "3ff8000000000000",
+      "rule": {
+        "kind": "scaled",
+        "tolerance": "3fd0000000000000"
+      },
+      "exact_zero": true,
+      "expected": {
+        "status": "match",
+        "error": "3fe0000000000000"
+      }
+    },
+    {
+      "id": "round-add",
+      "reference": "3ca0000000000000",
+      "candidate": "3d68010000000001",
+      "rule": {
+        "kind": "absolute_relative",
+        "atol": "3d68000000000000",
+        "rtol": "3d68000000000000"
+      },
+      "exact_zero": false,
+      "expected": {
+        "status": "match",
+        "error": "3d68000000000001"
+      }
+    },
+    {
+      "id": "round-scale",
+      "reference": "3ca0000000000000",
+      "candidate": "3d68010000000001",
+      "rule": {
+        "kind": "scaled",
+        "tolerance": "3d68000000000000"
+      },
+      "exact_zero": false,
+      "expected": {
+        "status": "outside_tolerance",
+        "error": "3d68000000000001"
+      }
+    },
+    {
+      "id": "infinite-input",
+      "reference": "fff0000000000000",
+      "candidate": "3ff0000000000000",
+      "rule": {
+        "kind": "absolute_relative",
+        "atol": "0000000000000000",
+        "rtol": "0000000000000000"
+      },
+      "exact_zero": false,
+      "expected": {
+        "status": "nonfinite_input",
+        "error": null,
+        "error_class": "infinity"
+      }
+    },
+    {
+      "id": "nan-input",
+      "reference": "3ff0000000000000",
+      "candidate": "7ff8000000000000",
+      "rule": {
+        "kind": "scaled",
+        "tolerance": "3fb999999999999a"
+      },
+      "exact_zero": false,
+      "expected": {
+        "status": "nonfinite_input",
+        "error": null,
+        "error_class": "nan"
+      }
+    },
+    {
+      "id": "error-overflow",
+      "reference": "7fefffffffffffff",
+      "candidate": "ffefffffffffffff",
+      "rule": {
+        "kind": "absolute_relative",
+        "atol": "0000000000000000",
+        "rtol": "4000000000000000"
+      },
+      "exact_zero": false,
+      "expected": {
+        "status": "error_overflow",
+        "error": null,
+        "error_class": "infinity"
+      }
+    },
+    {
+      "id": "bound-overflow",
+      "reference": "7fefffffffffffff",
+      "candidate": "0000000000000000",
+      "rule": {
+        "kind": "absolute_relative",
+        "atol": "0000000000000000",
+        "rtol": "4000000000000000"
+      },
+      "exact_zero": false,
+      "expected": {
+        "status": "match",
+        "error": "7fefffffffffffff"
+      }
+    },
+    {
+      "id": "negative-tolerance",
+      "reference": "3ff0000000000000",
+      "candidate": "3ff0000000000000",
+      "rule": {
+        "kind": "scaled",
+        "tolerance": "bff0000000000000"
+      },
+      "exact_zero": false,
+      "expected": {
+        "status": "invalid",
+        "error": null
+      }
+    },
+    {
+      "id": "unbounded-tolerance",
+      "reference": "3ff0000000000000",
+      "candidate": "3ff0000000000000",
+      "rule": {
+        "kind": "absolute_relative",
+        "atol": "7ff0000000000000",
+        "rtol": "0000000000000000"
+      },
+      "exact_zero": false,
+      "expected": {
+        "status": "invalid",
+        "error": null
+      }
+    },
+    {
+      "id": "nan-tolerance",
+      "reference": "0000000000000000",
+      "candidate": "0000000000000000",
+      "rule": {
+        "kind": "scaled",
+        "tolerance": "7ff8000000000000"
+      },
+      "exact_zero": true,
+      "expected": {
+        "status": "invalid",
+        "error": null
+      }
+    },
+    {
+      "id": "extra-parameter",
+      "reference": "3ff0000000000000",
+      "candidate": "3ff0000000000000",
+      "rule": {
+        "kind": "scaled",
+        "tolerance": "0000000000000000",
+        "rtol": "0000000000000000"
+      },
+      "exact_zero": false,
+      "expected": {
+        "status": "invalid",
+        "error": null
+      }
+    },
+    {
+      "id": "unknown-rule",
+      "reference": "0000000000000000",
+      "candidate": "0000000000000000",
+      "rule": {
+        "kind": "automatic"
+      },
+      "exact_zero": false,
+      "expected": {
+        "status": "invalid",
+        "error": null
+      }
+    }
+  ]
+}

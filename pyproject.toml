@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "port2rust"
+version = "0.1.0"
+description = "Compare numerical results and audit source coverage and identifiers in Rust ports"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {file = "LICENSE"}
+dependencies = []
+
+[project.scripts]
+port2rust = "port2rust.cli:main"
+
+[tool.setuptools]
+packages = ["port2rust"]

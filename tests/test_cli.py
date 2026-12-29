@@ -1,0 +1,53 @@
+import io
+import json
+from pathlib import Path
+import subprocess
+import sys
+import unittest
+from unittest.mock import patch
+
+from port2rust.cli import main
+
+
+class CommandTests(unittest.TestCase):
+    def run_json(self, command, source):
+        with patch("sys.stdin", io.StringIO(source)), patch("sys.stdout", io.StringIO()) as out:
+            status = main([command])
+            return status, json.loads(out.getvalue())
+
+    def test_mismatch_exit(self):
+        result = self.run_json(
+            "compare",
+            json.dumps(
+                dict(
+                    reference="0000000000000000",
+                    candidate="8000000000000000",
+                    rule=dict(kind="scaled", tolerance="0000000000000000"),
+                    exact_zero=True,
+                )
+            ),
+        )
+        self.assertEqual(result, (1, {"status": "zero_mismatch", "error": "0000000000000000"}))
+
+    def test_malformed_requests(self):
+        for source in ('{"units":[],"units":[]}', "{}", "[]", "null", "{"):
+            with (
+                self.subTest(source=source),
+                patch("sys.stderr", io.StringIO()),
+                self.assertRaises(SystemExit) as err,
+            ):
+                self.run_json("inventory", source)
+            self.assertEqual(err.exception.code, 2)
+
+    def test_examples(self):
+        root = Path(__file__).resolve().parents[1]
+        for command in ("compare", "bindings", "inventory", "workflow"):
+            with self.subTest(command=command):
+                result = subprocess.run(
+                    [sys.executable, "-B", "-m", "port2rust", command, "examples/" + command + ".json"],
+                    cwd=root,
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
+                self.assertTrue(json.loads(result.stdout))

@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "base": {
+    "mode": "generated",
+    "requests": ["scalar", "vector"],
+    "completed": ["scalar", "vector"],
+    "expected_outputs": {"src/field.rs": "checked-content"},
+    "outputs": {"src/field.rs": "checked-content"},
+    "required": ["scalar-debug", "scalar-release", "vector-debug", "vector-release"],
+    "observed": [["scalar-debug", "pass"], ["scalar-release", "pass"], ["vector-debug", "pass"], ["vector-release", "pass"]],
+    "current_run": true,
+    "declarations": "pass"
+  },
+  "cases": [
+    {
+      "id": "two-requests-one-file",
+      "replace": {},
+      "expected": {"reproduction": "match", "comparison": "pass", "eligible": true}
+    },
+    {
+      "id": "missing-variant",
+      "replace": {"completed": ["scalar"]},
+      "expected": {"reproduction": "incomplete", "comparison": "pass", "eligible": false}
+    },
+    {
+      "id": "unplanned-output",
+      "replace": {"outputs": {"src/field.rs": "checked-content", "src/other.rs": "extra"}},
+      "expected": {"reproduction": "incomplete", "comparison": "pass", "eligible": false}
+    },
+    {
+      "id": "different-bytes-equal-numbers",
+      "replace": {"outputs": {"src/field.rs": "different-content"}},
+      "expected": {"reproduction": "different", "comparison": "pass", "eligible": false}
+    },
+    {
+      "id": "same-count-wrong-cases",
+      "replace": {"observed": [["scalar-debug", "pass"], ["scalar-release", "pass"], ["vector-debug", "pass"], ["vector-debug", "pass"]]},
+      "expected": {"reproduction": "match", "comparison": "incomplete", "eligible": false}
+    },
+    {
+      "id": "equal-bytes-different-numbers",
+      "replace": {"observed": [["scalar-debug", "pass"], ["scalar-release", "pass"], ["vector-debug", "pass"], ["vector-release", "fail"]]},
+      "expected": {"reproduction": "match", "comparison": "fail", "eligible": false}
+    },
+    {
+      "id": "empty-plan",
+      "replace": {"required": [], "observed": []},
+      "expected": {"reproduction": "match", "comparison": "incomplete", "eligible": false}
+    },
+    {
+      "id": "superseded-observations",
+      "replace": {"current_run": false},
+      "expected": {"reproduction": "match", "comparison": "incomplete", "eligible": false}
+    },
+    {
+      "id": "unresolved-name",
+      "replace": {"declarations": "fail"},
+      "expected": {"reproduction": "match", "comparison": "pass", "eligible": false}
+    },
+    {
+      "id": "handwritten",
+      "replace": {"mode": "handwritten", "requests": [], "completed": [], "expected_outputs": {}, "outputs": {}},
+      "expected": {"reproduction": "not_applicable", "comparison": "pass", "eligible": true}
+    }
+  ]
+}

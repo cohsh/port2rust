@@ -1,0 +1,10 @@
+{
+  "units": [
+    {"path": "mesh.f90", "content": "rev-a", "lines": 80},
+    {"path": "output.c", "content": "rev-b", "lines": 20}
+  ],
+  "mappings": [
+    {"path": "mesh.f90", "content": "rev-a", "rust": ["src/mesh.rs", "src/grid.rs"],
+     "extent": "complete", "checked": "unit"}
+  ]
+}

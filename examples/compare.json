@@ -1,0 +1,6 @@
+{
+  "reference": "3ff0000000000000",
+  "candidate": "3ff0000000000001",
+  "rule": {"kind": "absolute_relative", "atol": "3cb0000000000000", "rtol": "0000000000000000"},
+  "exact_zero": true
+}

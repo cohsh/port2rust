@@ -1,0 +1,47 @@
+# From source selection to evidence
+
+Use the OpenMX regeneration process as the model for **generated** Rust. The module split in [source_graph](https://github.com/cohsh/openmx-rs/tree/main/tools/source_graph) separates planning, translation, connection and comparison. Apply the same ownership rules to handwritten Rust, with generation explicitly inapplicable. Carry over the expected comparison matrix from [QE verification](https://github.com/cohsh/qe-rs/blob/main/tools/verify.py).
+
+## Plan a connected change
+
+Choose an observable, a caller and a reproducible input. Describe the smallest group of original units and dependencies that can change that observable. Resolve ownership before assigning work.
+
+| Object | Identity and invariants |
+| --- | --- |
+| Original unit | Pinned distribution or revision, relative path and content identity. Headers and included sources contribute to the dependency set. |
+| Translation request | Unit, frontend, preprocessing options and variant. Distinct configurations of one file remain distinct requests. |
+| Output group | Ordered requests, connector, rule revision, expected output paths and one owner. Multiple requests may intentionally contribute to one output. |
+| Comparison case | Input identity, observable, configuration and comparison rule revision. Declare the required cases before execution. |
+| Evidence | Exact plan, selected source and Rust identities, tool versions, case identity, result and scope. |
+
+When selecting a single output, expand it to its owning group. Include other groups only if their dependencies changed. Reject missing dependencies, cycles between groups and competing writers. Resolve internal cycles within one group. Preserve the declared order whenever symbol ownership depends on it. Two independent groups can be prepared concurrently. One integration step owns the shared module registrations, build settings and inventory.
+
+For example, preprocessing a source twice can produce two intermediate files that a connector joins into one Rust file. Both requests must succeed. Count the original once, compare the joined output once, and test the behavior of each supported configuration. A successful run of one variant cannot verify the other.
+
+## Generate, compare, correct
+
+1. Check source identities and the selected toolchain before translating. Keep the reference inputs unchanged. A toolchain mismatch gives an unresolved reproduction result.
+2. Generate the complete output group in a fresh location. Compare the exact set of paths and the bytes of each expected output. Report missing, unexpected and differing files separately. Keep diagnostics and intermediate files outside the distribution.
+3. For an unexplained difference, identify the earliest stage that diverges. Add a small reproducer and fix the owning rule. Avoid edits that disappear at regeneration. The default comparison must never modify checked-in files.
+4. For an intentional change, review the whole group, keep a recovery point and update through the project's writer. If interrupted, verify every affected file before resuming. Regenerate again in a fresh location and require a clean comparison.
+5. Run declaration checks and independent numerical comparisons for affected paths. A clean generation diff establishes reproducibility only. An unchanged output with a changed input, rule or toolchain still needs the relevant provenance checks.
+
+Handwritten files declare their owner and original bindings directly. A signature proposal from a language inspector is insufficient to classify a body as generated or implemented. Mixed groups must declare ownership per output. Never overwrite handwritten code during regeneration.
+
+## Evaluate independent claims
+
+An observation key binds raw outputs to the input set, relevant source and target contents, dependency revisions, observer, build flags and configuration. A verdict key additionally binds the observation to the comparison policy and tool revision. Reuse an observation only when all of its inputs still match. A change in presentation alone does not invalidate a calculation. Keep failed observations and diagnostics distinguishable from accepted runs.
+
+The project supplies the required comparison keys and the observed results for one run. Each key is unique in the plan. Compare **multiplicities** before accepting results. Reject an empty plan, missing, unexpected or repeated observations, failed checks and observations without the required outputs. Keep undefined reference behavior and optional diagnostics outside the required set. They cannot satisfy a missing defined case. An explicit retry creates a new observation for a new attempt, never a second vote for the same key.
+
+Pass one group to `port2rust.evaluate(group)`. [Workflow examples](../contracts/workflow.json) model a single output group and one selected run. Apply each case's `replace` fields to a fresh shallow copy of `base`. Each replacement value replaces the entire previous field. The ordered `requests` and `completed` lists must agree. Compare output path sets before comparing content identities. `current_run` represents a previously checked run identity. Each observed pair contains a required key and an outcome. The samples use three fields.
+
+- `reproduction` is `match`, `different`, `incomplete` or `not_applicable`. Missing requests or an unexpected output set take priority over a byte mismatch.
+- `comparison` is `pass`, `fail` or `incomplete`. Check the run identity and exact case counts before evaluating pass or fail.
+- `eligible` is true only when reproduction is `match` or `not_applicable`, comparison is `pass` and declarations are `pass`. It means the group can be considered for integration. No executable, full unit or distribution is certified by this flag.
+
+An executable claim additionally needs a tested entry point, input and output handling, and restart behavior where applicable. Keep the supported build and execution modes explicit.
+
+## Example impact of a change
+
+A changed macro configuration invalidates its request, the shared output group and dependent checks. It does not invalidate unrelated functions. A changed tolerance invalidates the comparison verdict. If both raw outputs and their observation keys are unchanged, the original observations can be compared again. If the original observations are missing, mark the comparison incomplete and repeat the affected case.

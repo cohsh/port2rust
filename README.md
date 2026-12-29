@@ -1,0 +1,61 @@
+# Port2Rust
+
+Port2Rust checks numerical results, source coverage and declaration names when porting scientific programs to Rust. It also checks whether a verification run covered every required case. The library and command line use Python 3.10 or later and have no runtime dependencies outside the standard library.
+
+Port2Rust operates on records supplied by a project. It does not translate source files or run a solver. A project retains its language frontend, build process, test inputs and acceptance criteria.
+
+## Try it from the source directory
+
+```sh
+python3 -m port2rust compare examples/compare.json
+python3 -m port2rust inventory examples/inventory.json
+python3 -m port2rust bindings examples/bindings.json
+python3 -m port2rust workflow examples/workflow.json
+```
+
+The first example compares 1.0 with the next larger binary64 value. Its absolute error equals the tolerance, so the result is
+
+```json
+{"status": "match", "error": "3cb0000000000000"}
+```
+
+Each command accepts a JSON file or reads standard input when the file is omitted. A valid inventory or passing check exits with code 0. A comparison failure, unresolved binding or ineligible workflow exits with code 1 and prints the result. Invalid input or a usage error exits with code 2. To install the optional `port2rust` command in a development environment, run `python3 -m pip install .`.
+
+| Command | Input example | Interpretation |
+| --- | --- | --- |
+| `compare` | [Binary64 words](examples/compare.json) | Compare two bit patterns with explicit rounding order and zero handling. |
+| `inventory` | [Two original files](examples/inventory.json) | One verified file out of two accounts for 80 of 100 original lines, even though it maps to two Rust files. |
+| `bindings` | [One resolved declaration](examples/bindings.json) | Compare spelling and category by declaration ID. An approved spelling exception stays visible. |
+| `workflow` | [One handwritten group](examples/workflow.json) | Check regeneration where applicable and require an exact match between the planned and observed cases. |
+
+## Use the Python API
+
+```python
+from port2rust import Rule, compare_f64
+
+rule = Rule("absolute_relative", atol=2.0**-52, rtol=0.0)
+result = compare_f64(0x3FF0000000000000, 0x3FF0000000000001,
+                     rule=rule, exact_zero=True)
+assert result.passed
+assert result.error == 2.0**-52
+```
+
+Construct the rule once and reuse it across a stream of values. The JSON interface uses 16 lowercase hexadecimal digits for each binary64 word, including tolerances. The Python interface accepts integer words for the operands and numeric tolerances for the rule.
+
+The [API contracts](docs/contracts.md) explain why two mathematically equivalent expressions can give opposite verdicts near a rounding boundary. The [workflow guide](docs/workflow.md) covers generated and handwritten code, incomplete case matrices and reuse of evidence.
+
+## Run the tests
+
+```sh
+python3 -m unittest discover -s tests
+```
+
+The suite uses [synthetic contract vectors](contracts) and runs the command examples. It needs no upstream checkout, credentials, network access or compiler.
+
+## Integration status
+
+The [adoption plan](docs/adoption.md) describes potential integrations with [openmx-rs](https://github.com/cohsh/openmx-rs) and [qe-rs](https://github.com/cohsh/qe-rs). Neither integration is required to use this library. The synthetic tests do not establish compatibility with a particular solver or qualify a port for release.
+
+## License
+
+[MIT](LICENSE)

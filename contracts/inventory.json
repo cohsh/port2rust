@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "fan-out-and-shared-target",
+      "units": [{"path": "lib/a.c", "content": "revision-a", "lines": 10}, {"path": "lib/b.c", "content": "revision-b", "lines": 30}, {"path": "lib/c.c", "content": "revision-c", "lines": 60}],
+      "mappings": [{"path": "lib/a.c", "content": "revision-a", "rust": ["src/one.rs", "src/two.rs"], "extent": "complete", "checked": "unit"}, {"path": "lib/b.c", "content": "revision-b", "rust": ["src/two.rs"], "extent": "partial", "checked": "mapped"}],
+      "expected": {"files": {"total": 3, "mapped": 2, "unit_checked": 1}, "lines": {"total": 100, "mapped": 40, "unit_checked": 10}, "checks": {"none": 0, "subset": 0, "mapped": 1, "unit": 1}}
+    },
+    {
+      "id": "all-mapped",
+      "units": [{"path": "lib/a.c", "content": "revision-a", "lines": 10}, {"path": "lib/b.c", "content": "revision-b", "lines": 30}, {"path": "lib/c.c", "content": "revision-c", "lines": 60}],
+      "mappings": [{"path": "lib/a.c", "content": "revision-a", "rust": ["src/one.rs", "src/two.rs"], "extent": "complete", "checked": "unit"}, {"path": "lib/b.c", "content": "revision-b", "rust": ["src/two.rs"], "extent": "partial", "checked": "mapped"}, {"path": "lib/c.c", "content": "revision-c", "rust": ["src/three.rs"], "extent": "unspecified", "checked": "subset"}],
+      "expected": {"files": {"total": 3, "mapped": 3, "unit_checked": 1}, "lines": {"total": 100, "mapped": 100, "unit_checked": 10}, "checks": {"none": 0, "subset": 1, "mapped": 1, "unit": 1}}
+    },
+    {
+      "id": "missing-weight",
+      "units": [{"path": "lib/a.c", "content": "revision-a", "lines": 10}, {"path": "lib/d.c", "content": "revision-d"}],
+      "mappings": [{"path": "lib/a.c", "content": "revision-a", "rust": ["src/one.rs", "src/two.rs"], "extent": "complete", "checked": "unit"}],
+      "expected": {"files": {"total": 2, "mapped": 1, "unit_checked": 1}, "lines": null, "checks": {"none": 0, "subset": 0, "mapped": 0, "unit": 1}}
+    },
+    {
+      "id": "no-comparison",
+      "units": [{"path": "lib/a.c", "content": "revision-a", "lines": 10}],
+      "mappings": [{"path": "lib/a.c", "content": "revision-a", "rust": ["src/one.rs", "src/two.rs"], "extent": "complete", "checked": "none"}],
+      "expected": {"files": {"total": 1, "mapped": 1, "unit_checked": 0}, "lines": {"total": 10, "mapped": 10, "unit_checked": 0}, "checks": {"none": 1, "subset": 0, "mapped": 0, "unit": 0}}
+    },
+    {
+      "id": "empty-file",
+      "units": [{"path": "lib/d.c", "content": "revision-d", "lines": 0}],
+      "mappings": [],
+      "expected": {"files": {"total": 1, "mapped": 0, "unit_checked": 0}, "lines": null, "checks": {"none": 0, "subset": 0, "mapped": 0, "unit": 0}}
+    },
+    {
+      "id": "empty-inventory",
+      "units": [],
+      "mappings": [],
+      "expected": "invalid"
+    },
+    {
+      "id": "duplicate-source",
+      "units": [{"path": "lib/a.c", "content": "revision-a", "lines": 10}, {"path": "lib/a.c", "content": "revision-a", "lines": 10}],
+      "mappings": [{"path": "lib/a.c", "content": "revision-a", "rust": ["src/one.rs", "src/two.rs"], "extent": "complete", "checked": "unit"}],
+      "expected": "invalid"
+    },
+    {
+      "id": "duplicate-mapping",
+      "units": [{"path": "lib/a.c", "content": "revision-a", "lines": 10}],
+      "mappings": [{"path": "lib/a.c", "content": "revision-a", "rust": ["src/one.rs", "src/two.rs"], "extent": "complete", "checked": "unit"}, {"path": "lib/a.c", "content": "revision-a", "rust": ["src/one.rs", "src/two.rs"], "extent": "complete", "checked": "unit"}],
+      "expected": "invalid"
+    },
+    {
+      "id": "unknown-source",
+      "units": [{"path": "lib/a.c", "content": "revision-a", "lines": 10}],
+      "mappings": [{"path": "lib/b.c", "content": "revision-b", "rust": ["src/two.rs"], "extent": "partial", "checked": "mapped"}],
+      "expected": "invalid"
+    },
+    {
+      "id": "old-content",
+      "units": [{"path": "lib/a.c", "content": "revision-a", "lines": 10}],
+      "mappings": [{"path": "lib/a.c", "content": "old", "rust": ["src/one.rs", "src/two.rs"], "extent": "complete", "checked": "unit"}],
+      "expected": "invalid"
+    },
+    {
+      "id": "partial-as-whole",
+      "units": [{"path": "lib/b.c", "content": "revision-b", "lines": 30}],
+      "mappings": [{"path": "lib/b.c", "content": "revision-b", "rust": ["src/two.rs"], "extent": "partial", "checked": "unit"}],
+      "expected": "invalid"
+    },
+    {
+      "id": "no-target",
+      "units": [{"path": "lib/a.c", "content": "revision-a", "lines": 10}],
+      "mappings": [{"path": "lib/a.c", "content": "revision-a", "rust": [], "extent": "complete", "checked": "unit"}],
+      "expected": "invalid"
+    },
+    {
+      "id": "traversal",
+      "units": [{"path": "../a.c", "content": "revision-a", "lines": 10}],
+      "mappings": [],
+      "expected": "invalid"
+    },
+    {
+      "id": "negative-weight",
+      "units": [{"path": "lib/a.c", "content": "revision-a", "lines": -1}],
+      "mappings": [],
+      "expected": "invalid"
+    }
+  ]
+}
