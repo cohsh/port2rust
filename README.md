@@ -1,6 +1,6 @@
 # Port2Rust
 
-Port2Rust checks numerical results, source coverage and declaration names when porting scientific programs to Rust. It also checks whether a verification run covered every required case. The library and command line use Python 3.10 or later and have no runtime dependencies outside the standard library.
+Port2Rust plans affected work and checks numerical results, source coverage and declaration names when porting scientific programs to Rust. It also checks whether a verification run covered every required case. The library and command line use Python 3.10 or later and have no runtime dependencies outside the standard library.
 
 Port2Rust operates on records supplied by a project. It does not translate source files or run a solver. A project retains its language frontend, build process, test inputs and acceptance criteria.
 
@@ -8,6 +8,7 @@ Port2Rust operates on records supplied by a project. It does not translate sourc
 
 ```sh
 python3 -m port2rust compare examples/compare.json
+python3 -m port2rust plan examples/plan.json
 python3 -m port2rust inventory examples/inventory.json
 python3 -m port2rust bindings examples/bindings.json
 python3 -m port2rust workflow examples/workflow.json
@@ -19,11 +20,12 @@ The first example compares 1.0 with the next larger binary64 value. Its absolute
 {"status": "match", "error": "3cb0000000000000"}
 ```
 
-Each command accepts a JSON file or reads standard input when the file is omitted. A valid inventory or passing check exits with code 0. A comparison failure, unresolved binding or ineligible workflow exits with code 1 and prints the result. Invalid input or a usage error exits with code 2. To install the optional `port2rust` command in a development environment, run `python3 -m pip install .`.
+Each command accepts a JSON file or reads standard input when the file is omitted. A valid plan, inventory or passing check exits with code 0. A comparison failure, unresolved binding or ineligible workflow exits with code 1 and prints the result. Invalid input or a usage error exits with code 2. To install the optional `port2rust` command in a development environment, run `python3 -m pip install .`.
 
 | Command | Input example | Interpretation |
 | --- | --- | --- |
 | `compare` | [Binary64 words](examples/compare.json) | Compare two bit patterns with explicit rounding order and zero handling. |
+| `plan` | [Rule change](examples/plan.json) | [Schedule](docs/planning.md) the affected output groups and compute evidence keys. |
 | `inventory` | [Two original files](examples/inventory.json) | One verified file out of two accounts for 80 of 100 original lines, even though it maps to two Rust files. |
 | `bindings` | [One resolved declaration](examples/bindings.json) | Compare spelling and category by declaration ID. An approved spelling exception stays visible. |
 | `workflow` | [One handwritten group](examples/workflow.json) | Check regeneration where applicable and require an exact match between the planned and observed cases. |

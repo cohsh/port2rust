@@ -1,0 +1,34 @@
+{
+  "project": {
+    "sources": {"field.c": "c1", "limits.h": "h1", "step.f90": "f1", "io.c": "c2"},
+    "rules": {"lower": "r1", "join": "r2"},
+    "groups": [
+      {
+        "id": "step", "depends": ["field"], "inputs": ["step.f90"],
+        "outputs": {"src/step.rs": "f2"},
+        "configuration": "fortran-builds-1", "policy": "scaled-1",
+        "required": ["debug-O0", "debug-O3", "release-O0", "release-O3"]
+      },
+      {
+        "id": "field", "depends": [], "inputs": [],
+        "outputs": {"src/field.rs": "c3", "src/limits.rs": "h2"},
+        "generation": {
+          "toolchain": "frontend-1", "rules": ["lower", "join"],
+          "products": [
+            {"source": "field.c", "output": "src/field.rs", "request": "scalar", "variant": "plain"},
+            {"source": "field.c", "output": "src/field.rs", "request": "vector", "variant": "vector-enabled"},
+            {"source": "limits.h", "output": "src/limits.rs"}
+          ]
+        },
+        "configuration": "paired-builds-1", "policy": "absolute-relative-1",
+        "required": ["scalar", "vector"]
+      },
+      {
+        "id": "io", "depends": [], "inputs": ["io.c"],
+        "outputs": {"src/io.rs": "c4"},
+        "configuration": "io-build-1", "policy": "bytes-1", "required": ["roundtrip"]
+      }
+    ]
+  },
+  "changed": {"rules": ["lower"]}
+}

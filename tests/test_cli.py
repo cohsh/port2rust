@@ -41,10 +41,11 @@ class CommandTests(unittest.TestCase):
 
     def test_examples(self):
         root = Path(__file__).resolve().parents[1]
-        for command in ("compare", "bindings", "inventory", "workflow"):
+        for example in sorted((root / "examples").glob("*.json")):
+            command = example.stem
             with self.subTest(command=command):
                 result = subprocess.run(
-                    [sys.executable, "-B", "-m", "port2rust", command, "examples/" + command + ".json"],
+                    [sys.executable, "-B", "-m", "port2rust", command, str(example)],
                     cwd=root,
                     capture_output=True,
                     text=True,

@@ -1,0 +1,164 @@
+"""Schedule confirmed dependencies and bind evidence to the selected revisions."""
+
+from graphlib import CycleError, TopologicalSorter
+from hashlib import sha256
+import json
+
+from ._validation import fields, identities, names, relative_path, sequence, text
+
+
+def _key(kind, *values):
+    payload = json.dumps(["port2rust-v1", kind, *values], sort_keys=True, separators=(",", ":"))
+    return sha256(payload.encode("ascii")).hexdigest()
+
+
+def _resolve(keys, catalog, role):
+    result = {}
+    for key in keys:
+        if key not in catalog:
+            raise ValueError(f"Unknown {role}: {key}")
+        result[key] = catalog[key]
+    return result
+
+
+def _recipe(raw, inputs, outputs, rules):
+    fields(raw, ("toolchain", "rules", "products"))
+    stages = names(raw["rules"])
+    if not stages:
+        raise ValueError("Missing connector rule")
+    revisions = _resolve(stages, rules, "rule")
+    products, requests, variants = [], [], set()
+    direct, translated = set(), set()
+    for item in sequence(raw["products"]):
+        fields(item, ("source", "output"), ("request", "variant"))
+        source, output = relative_path(item["source"]), relative_path(item["output"])
+        inputs.add(source)
+        if "request" in item or "variant" in item:
+            if not {"request", "variant"} <= item.keys():
+                raise ValueError("A frontend request needs a variant and an ID")
+            requests.append(text(item["request"]))
+            identity = source, output, text(item["variant"])
+            if identity in variants:
+                raise ValueError("Repeated translation variant")
+            variants.add(identity)
+            translated.add(output)
+        else:
+            if output in direct:
+                raise ValueError("Repeated direct product")
+            direct.add(output)
+        products.append(dict(item))
+    if direct & translated or direct | translated != outputs.keys():
+        raise ValueError("Product paths disagree with output ownership")
+    if not requests:
+        raise ValueError("Expected at least one frontend request")
+    recipe = dict(toolchain=text(raw["toolchain"]), rules=list(map(list, revisions.items())),
+                  products=products)
+    return recipe, names(requests)
+
+
+def _group(row, sources, rules):
+    fields(row, ("id", "depends", "inputs", "outputs", "configuration", "required", "policy"),
+           ("generation",))
+    group = text(row["id"])
+    inputs = set(names(row["inputs"]))
+    outputs = identities(row["outputs"], key=relative_path)
+    required = names(row["required"])
+    recipe, requests = None, []
+    if "generation" in row:
+        recipe, requests = _recipe(row["generation"], inputs, outputs, rules)
+    if not inputs or not outputs or not required:
+        raise ValueError(f"Group {group} needs inputs, outputs and comparison cases")
+    return group, dict(
+        depends=names(row["depends"]),
+        sources=_resolve(sorted(inputs), sources, "source"),
+        outputs=outputs,
+        generation=recipe,
+        requests=requests,
+        configuration=text(row["configuration"]),
+        required=required,
+        policy=text(row["policy"]),
+    )
+
+
+def _index(project):
+    fields(project, ("sources", "rules", "groups"))
+    sources = identities(project["sources"], key=relative_path)
+    rules = identities(project["rules"])
+    groups, owners = {}, {}
+    for row in sequence(project["groups"]):
+        group, item = _group(row, sources, rules)
+        if group in groups:
+            raise ValueError(f"Duplicate group: {group}")
+        groups[group] = item
+        for path in item["outputs"]:
+            if path in owners:
+                raise ValueError(f"Competing owners for {path}")
+            owners[path] = group
+    if not groups:
+        raise ValueError("Empty project")
+    for item in groups.values():
+        _resolve(item["depends"], groups, "dependency")
+    return groups
+
+
+def _waves(groups):
+    graph = TopologicalSorter({name: item["depends"] for name, item in groups.items()})
+    try:
+        graph.prepare()
+    except CycleError as exc:
+        raise ValueError("Dependency cycle: " + " -> ".join(exc.args[1])) from exc
+    while graph.is_active():
+        ready = sorted(graph.get_ready())
+        yield ready
+        graph.done(*ready)
+
+
+def _keys(name, item, planned):
+    dependencies = {dep: planned[dep]["keys"]["observation"] for dep in item["depends"]}
+    content = _key("content", name, item["sources"], item["outputs"], dependencies)
+    recipe = item["generation"]
+    generation = _key("generation", content, recipe) if recipe else None
+    observation = _key("observation", content, generation, item["configuration"], sorted(item["required"]))
+    return dict(generation=generation, observation=observation,
+                verdict=_key("verdict", observation, item["policy"]))
+
+
+def _selection(groups, changed):
+    if changed is None:
+        return set(groups)
+    kinds = ("sources", "rules", "outputs")
+    fields(changed, (), kinds)
+    wanted = {kind: set(names(changed.get(kind, []))) for kind in kinds}
+    selected = set()
+    used = {kind: set() for kind in kinds}
+    for name, item in groups.items():
+        recipe = item["generation"]
+        roles = dict(sources=item["sources"], outputs=item["outputs"],
+                     rules=dict(recipe["rules"]) if recipe else {})
+        for kind, entries in roles.items():
+            hits = wanted[kind].intersection(entries)
+            if hits:
+                selected.add(name)
+                used[kind].update(hits)
+    if not selected or wanted != used:
+        raise ValueError("Every change must select an input, rule or output in use")
+    return selected
+
+
+def plan(project, *, changed=None):
+    """Return affected groups in dependency order. Omit changes for a full plan."""
+    groups = _index(project)
+    selected = _selection(groups, changed)
+    planned, waves = {}, []
+    for wave in _waves(groups):
+        affected = []
+        for name in wave:
+            item = groups[name]
+            item["keys"] = _keys(name, item, planned)
+            planned[name] = item
+            if name in selected or not selected.isdisjoint(item["depends"]):
+                affected.append(name)
+                selected.add(name)
+        if affected:
+            waves.append(affected)
+    return dict(waves=waves, groups={k: v for k, v in planned.items() if k in selected})

@@ -1,21 +1,15 @@
 """Evaluate one output group and one independently selected verification run."""
 
 from collections import Counter
-from collections.abc import Mapping
 
-from ._validation import fields, flag, names, sequence, text
+from ._validation import fields, flag, identities, names, sequence, text
 
 
 def _reproduction(group):
     requests = names(group["requests"])
     completed = names(group["completed"], unique=False)
-    expected, outputs = group["expected_outputs"], group["outputs"]
-    for records in (expected, outputs):
-        if not isinstance(records, Mapping):
-            raise ValueError("Expected a mapping of outputs to identities")
-        for name, content in records.items():
-            text(name)
-            text(content)
+    expected = identities(group["expected_outputs"])
+    outputs = identities(group["outputs"])
     if group["mode"] == "handwritten":
         if requests or completed or expected or outputs:
             raise ValueError("Unexpected generation data for handwritten code")
