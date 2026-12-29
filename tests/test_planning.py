@@ -88,3 +88,15 @@ class PlanTests(unittest.TestCase):
         for change in ({}, {"outputs": []}, {"rules": ["join", "unknown"]}, {"typo": []}):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 plan(self.project, changed=change)
+
+    def test_distinct_owners_cannot_share_a_file_and_directory(self):
+        self.io["outputs"] = {"src/field.rs/io.rs": "v"}
+        with self.assertRaisesRegex(ValueError, "directory"):
+            plan(self.project)
+
+    def test_one_frontend_request_per_source_and_variant(self):
+        products = self.recipe["products"]
+        products.append(dict(products[0], output="src/copy.rs", request="copy"))
+        self.field["outputs"]["src/copy.rs"] = "v"
+        with self.assertRaisesRegex(ValueError, "variant"):
+            plan(self.project)

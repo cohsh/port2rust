@@ -37,7 +37,7 @@ def _recipe(raw, inputs, outputs, rules):
             if not {"request", "variant"} <= item.keys():
                 raise ValueError("A frontend request needs a variant and an ID")
             requests.append(text(item["request"]))
-            identity = source, output, text(item["variant"])
+            identity = source, text(item["variant"])
             if identity in variants:
                 raise ValueError("Repeated translation variant")
             variants.add(identity)
@@ -94,6 +94,12 @@ def _index(project):
             if path in owners:
                 raise ValueError(f"Competing owners for {path}")
             owners[path] = group
+    for path in owners:
+        parent = path
+        while "/" in parent:
+            parent = parent.rsplit("/", 1)[0]
+            if parent in owners:
+                raise ValueError(f"Output is also a directory: {parent}")
     if not groups:
         raise ValueError("Empty project")
     for item in groups.values():

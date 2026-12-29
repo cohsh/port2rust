@@ -11,7 +11,7 @@ Build the record from the project's native plan for one revision. Resolve condit
 - `inputs` lists original paths. Generated groups automatically include the sources of all products. List additional dependencies such as included headers here. Handwritten groups list all original inputs and omit `generation`.
 - `configuration` identifies the observation setup, including inputs and data, observer, dependencies, build and execution settings. `required` lists distinct case keys covering the input, configuration and observable. `policy` identifies the comparison implementation and acceptance criteria. Pin both the expressions and their parameters.
 - For generated code, `generation.toolchain` identifies the effective translator, parsers, formatter and environment. `generation.rules` contains rule IDs in order with the connector last. Include all transformations that can affect the group. The normalized plan returns the corresponding ordered ID and revision pairs.
-- Each row of `generation.products` gives a `source` and an `output`. A frontend row adds a unique `request` ID and a `variant` identifying the frontend and effective options. Several variants can feed one output. A direct product omits both fields and owns a separate path. A generated group needs at least one frontend request. The union of product paths must equal the declared output set.
+- Each row of `generation.products` gives a `source` and an `output`. A source and variant can have only one frontend request per group. A frontend row adds a unique `request` ID and a `variant` identifying the frontend and effective options. Several variants can feed one output. A direct product omits both fields and owns a separate path. A generated group needs at least one frontend request. The union of product paths must equal the declared output set.
 
 Use content identities derived from verified bytes or immutable records. Short labels in the example stand in for real identities. Paths follow the [inventory contract](contracts.md#2-source-inventory-and-progress). IDs are case-sensitive. The core never interprets an ID as a command.
 
@@ -28,3 +28,15 @@ Process `waves` in order. Within a wave the groups are independent according to 
 | `verdict` | Observation key and policy identity. |
 
 Keys use SHA-256 over versioned, sorted-key JSON with explicit stage names. Derive them through the API. A shared input change propagates through the entire dependency chain. A policy change alone preserves the observation key, so retained raw observations with verified run prerequisites can be compared again. No key proves that a program ran. Keep the original records and verify their association with the keys at collection time.
+
+## Assess recorded work
+
+Use `assess(project, evidence)` or `python3 -m port2rust assess examples/assess.json`. Supply the full project even after a partial rerun. The [example](../examples/assess.json) contains a synthetic handwritten group and a current result. Change its policy identity to see the verdict expire.
+
+`evidence` maps group IDs to records. Omitted groups or missing stages remain incomplete. Supply only one attempt per stage. Each attempt must come from a verified project record. Never attach fresh keys to old outcomes.
+
+- For generated groups, `generation` has `key` from the planned generation, `completed` in connector input order and `outputs` with the actual path-to-content map. Require `success` for successful execution of all stages and `written` to identify an update run. Both flags must be explicit booleans. Only a successful comparison without writing can match. Handwritten groups omit this record.
+- For every group, `verification` has the recorded `observation` and `verdict` keys, `observed` pairs and `declarations` status from the [workflow contract](workflow.md). Check each run's exit, input identity, shape, coverage, defined values and numerical policy in the adapter before reporting a case as passed. Use the resolved binding check and the project's scope and exception rules for declarations. Include the audit tool and configuration in the policy identity.
+- `stale` lists mismatched keys. Missing or outdated evidence cannot pass. A stale verdict alone permits re-evaluating intact raw observations after checking their provenance. If only a report survives, run the case again.
+
+The result preserves the local `eligible` decision even when a prerequisite fails. A group is `ready` only when it is eligible and each prerequisite is ready. `blocked_by` names the immediate blockers. The top-level result requires every group to be ready. The CLI returns 1 for incomplete, stale or failing work and 2 for invalid records. No result changes the source inventory.

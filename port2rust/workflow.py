@@ -5,7 +5,7 @@ from collections import Counter
 from ._validation import fields, flag, identities, names, sequence, text
 
 
-def _reproduction(group):
+def _reproduction(group, clean):
     requests = names(group["requests"])
     completed = names(group["completed"], unique=False)
     expected = identities(group["expected_outputs"])
@@ -16,7 +16,7 @@ def _reproduction(group):
         return "not_applicable"
     if group["mode"] != "generated":
         raise ValueError("Unknown output mode")
-    if not requests or not expected or requests != completed or outputs.keys() != expected.keys():
+    if not clean or not requests or not expected or requests != completed or outputs.keys() != expected.keys():
         return "incomplete"
     return "match" if outputs == expected else "different"
 
@@ -35,7 +35,7 @@ def _comparison(group):
     return "fail" if failed else "pass"
 
 
-def evaluate(group):
+def _evaluate(group, *, clean):
     """Keep reproduction, comparison and integration eligibility distinct."""
     fields(
         group,
@@ -53,7 +53,7 @@ def evaluate(group):
     )
     if group["declarations"] not in ("pass", "fail", "incomplete"):
         raise ValueError("Unknown declaration status")
-    reproduction = _reproduction(group)
+    reproduction = _reproduction(group, clean)
     comparison = _comparison(group)
     eligible = (
         reproduction in ("match", "not_applicable")
@@ -61,3 +61,8 @@ def evaluate(group):
         and group["declarations"] == "pass"
     )
     return dict(reproduction=reproduction, comparison=comparison, eligible=eligible)
+
+
+def evaluate(group):
+    """Evaluate one independently checked run using the original workflow contract."""
+    return _evaluate(group, clean=True)

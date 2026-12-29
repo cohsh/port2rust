@@ -1,0 +1,40 @@
+{
+  "project": {
+    "sources": {
+      "sum.f90": "original1"
+    },
+    "rules": {},
+    "groups": [
+      {
+        "id": "sum",
+        "depends": [],
+        "inputs": [
+          "sum.f90"
+        ],
+        "outputs": {
+          "src/sum.rs": "target1"
+        },
+        "configuration": "scalar-build1",
+        "policy": "exact1",
+        "required": [
+          "one-value"
+        ]
+      }
+    ]
+  },
+  "evidence": {
+    "sum": {
+      "verification": {
+        "observation": "64fd3384bd20382d3e39c7719feb1b96b1eab366cd46a2358c25303b4485e22c",
+        "verdict": "a37429ab2701231608a08ceff55669eb280a7f28faf698716eecf69fe06ae203",
+        "observed": [
+          [
+            "one-value",
+            "pass"
+          ]
+        ],
+        "declarations": "pass"
+      }
+    }
+  }
+}

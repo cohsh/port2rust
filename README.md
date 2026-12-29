@@ -9,6 +9,7 @@ Port2Rust operates on records supplied by a project. It does not translate sourc
 ```sh
 python3 -m port2rust compare examples/compare.json
 python3 -m port2rust plan examples/plan.json
+python3 -m port2rust assess examples/assess.json
 python3 -m port2rust inventory examples/inventory.json
 python3 -m port2rust bindings examples/bindings.json
 python3 -m port2rust workflow examples/workflow.json
@@ -26,6 +27,7 @@ Each command accepts a JSON file or reads standard input when the file is omitte
 | --- | --- | --- |
 | `compare` | [Binary64 words](examples/compare.json) | Compare two bit patterns with explicit rounding order and zero handling. |
 | `plan` | [Rule change](examples/plan.json) | [Schedule](docs/planning.md) the affected output groups and compute evidence keys. |
+| `assess` | [Recorded verification](examples/assess.json) | [Check evidence](docs/planning.md#assess-recorded-work) against the current plan and its prerequisites. |
 | `inventory` | [Two original files](examples/inventory.json) | One verified file out of two accounts for 80 of 100 original lines, even though it maps to two Rust files. |
 | `bindings` | [One resolved declaration](examples/bindings.json) | Compare spelling and category by declaration ID. An approved spelling exception stays visible. |
 | `workflow` | [One handwritten group](examples/workflow.json) | Check regeneration where applicable and require an exact match between the planned and observed cases. |

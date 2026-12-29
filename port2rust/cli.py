@@ -8,7 +8,7 @@ import re
 import struct
 import sys
 
-from . import Rule, check_bindings, compare_f64, evaluate, plan, summarize
+from . import Rule, assess, check_bindings, compare_f64, evaluate, plan, summarize
 from ._validation import fields, text
 from .comparison import _decode
 
@@ -50,6 +50,9 @@ def dispatch(command, data):
     if command == "bindings":
         findings = check_bindings(**fields(data, ("originals", "bindings", "approved")))
         return findings, all(item in ("match", "exception") for item in findings)
+    if command == "assess":
+        result = assess(**fields(data, ("project", "evidence")))
+        return result, result["ready"]
     if command == "plan":
         return plan(**fields(data, ("project",), ("changed",))), True
     if command == "workflow":
@@ -60,7 +63,7 @@ def dispatch(command, data):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="port2rust", description=__doc__)
-    parser.add_argument("command", choices=("compare", "inventory", "bindings", "plan", "workflow"))
+    parser.add_argument("command", choices=("assess", "compare", "inventory", "bindings", "plan", "workflow"))
     parser.add_argument("request", nargs="?", default="-", help="JSON file, or - for standard input")
     options = parser.parse_args(argv)
     try:
