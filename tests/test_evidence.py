@@ -2,7 +2,7 @@
 
 import unittest
 
-from port2rust import assess, plan
+from port2rust import assess, pending, plan
 from test_planning import example
 
 
@@ -84,3 +84,30 @@ class EvidenceTests(unittest.TestCase):
                         {"step": {"verification": dict(self.run, current_run=True)}}):
             with self.subTest(records=records), self.assertRaises(ValueError):
                 assess(self.project, records)
+
+    def test_work_selection(self):
+        def work():
+            return pending(self.project, self.records)
+
+        self.assertTrue(work()["ready"])
+        self.project["groups"][1]["policy"] = "new"
+        self.assertEqual(work()["runnable"], {"field": ["recompare"]})
+        self.project["groups"][1]["configuration"] = "new"
+        self.assertEqual(work()["runnable"], {"field": ["verify"]})
+        self.project["rules"]["join"] = "new"
+        self.assertEqual(work()["runnable"], {"field": ["generate", "verify"]})
+        self.assertEqual(work()["blocked_by"], {"step": ["field"]})
+
+    def test_review_failed_attempts_without_losing_other_work(self):
+        self.run["observed"][0][1] = "fail"
+        del self.records["io"]
+        self.assertEqual(pending(self.project, self.records),
+                         dict(ready=False, runnable={"io": ["verify"]}, review=["field"],
+                              blocked_by={"step": ["field"]}))
+
+    def test_written_outputs_require_a_clean_comparison(self):
+        self.generation["written"] = True
+        work = pending(self.project, self.records)
+        self.assertEqual(work["runnable"], {"field": ["generate"]})
+        self.generation["success"] = False
+        self.assertEqual(pending(self.project, self.records)["review"], ["field"])

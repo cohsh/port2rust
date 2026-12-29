@@ -51,14 +51,63 @@ def _assess(item, evidence):
     return dict(**result, stale=stale, declarations=declarations if current else "incomplete")
 
 
+def _inspect(groups, evidence):
+    if not isinstance(evidence, Mapping) or not evidence.keys() <= groups.keys():
+        raise ValueError("Expected evidence keyed by known group IDs")
+    return {name: _assess(item, evidence.get(name, {})) for name, item in groups.items()}
+
+
+def _result(item, local, results):
+    blocked = [dep for dep in item["depends"] if not results[dep]["ready"]]
+    return dict(**local, blocked_by=blocked, ready=local["eligible"] and not blocked)
+
+
+def _report(results):
+    return dict(groups=results, ready=all(row["ready"] for row in results.values()))
+
+
 def assess(project, evidence):
     """Check the full graph, including any prerequisites outside a partial rerun."""
     groups = plan(project)["groups"]
-    if not isinstance(evidence, Mapping) or not evidence.keys() <= groups.keys():
-        raise ValueError("Expected evidence keyed by known group IDs")
     results = {}
-    for name, item in groups.items():
-        local = _assess(item, evidence.get(name, {}))
-        blocked = [dep for dep in item["depends"] if not results[dep]["ready"]]
-        results[name] = dict(**local, blocked_by=blocked, ready=local["eligible"] and not blocked)
-    return dict(groups=results, ready=all(row["ready"] for row in results.values()))
+    for name, local in _inspect(groups, evidence).items():
+        results[name] = _result(groups[name], local, results)
+    return _report(results)
+
+
+def _actions(row, record):
+    """Retry stale or absent stages. Preserve failures of the current attempt."""
+    actions = []
+    stale = row["stale"]
+    if row["reproduction"] in ("incomplete", "different"):
+        previous = record.get("generation")
+        if (previous and "generation" not in stale
+                and not (previous["written"] and previous["success"])):
+            return ["review"]
+        actions.append("generate")
+    if row["comparison"] != "pass" or row["declarations"] != "pass":
+        if "verification" not in record or "observation" in stale:
+            actions.append("verify")
+        elif "verdict" in stale:
+            actions.append("recompare")
+        else:
+            return ["review"]
+    return actions
+
+
+def pending(project, evidence):
+    """Show work that can start now and identify checks that need attention."""
+    report = assess(project, evidence)
+    runnable, review, blocked = {}, [], {}
+    for name, row in report["groups"].items():
+        if row["ready"]:
+            continue
+        if row["blocked_by"]:
+            blocked[name] = row["blocked_by"]
+            continue
+        actions = _actions(row, evidence.get(name, {}))
+        if actions == ["review"]:
+            review.append(name)
+        else:
+            runnable[name] = actions
+    return dict(ready=report["ready"], runnable=runnable, review=review, blocked_by=blocked)

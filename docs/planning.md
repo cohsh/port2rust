@@ -40,3 +40,11 @@ Use `assess(project, evidence)` or `python3 -m port2rust assess examples/assess.
 - `stale` lists mismatched keys. Missing or outdated evidence cannot pass. A stale verdict alone permits re-evaluating intact raw observations after checking their provenance. If only a report survives, run the case again.
 
 The result preserves the local `eligible` decision even when a prerequisite fails. A group is `ready` only when it is eligible and each prerequisite is ready. `blocked_by` names the immediate blockers. The top-level result requires every group to be ready. The CLI returns 1 for incomplete, stale or failing work and 2 for invalid records. No result changes the source inventory.
+
+## Find the next independent tasks
+
+Run `python3 -m port2rust pending examples/assess.json` with the same input as `assess` or call `pending(project, evidence)`. An empty evidence map starts a new project. The result contains only outstanding work. Exit 1 means work remains, including any cases held for review.
+
+- `runnable` maps each unblocked group to its ordered stages. `generate` requests a fresh read-only comparison. `verify` requires current independent observations and a declaration check. `recompare` permits a new verdict from intact raw observations only after confirming the original run prerequisites. Repeat the measurement if the observations are unavailable.
+- `review` holds current failures or incomplete attempts. Preserve the first discrepancy. To retry an unchanged stage, archive the attempt in the project's records and omit that stage from the next input. An intentional successful write always requires a fresh generation check.
+- `blocked_by` lists immediate prerequisites. Assign independent groups to separate owners. After collecting records, recompute the remaining work using the full project. A previous success remains usable only for the same keys and exact coverage.
