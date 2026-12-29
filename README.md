@@ -26,6 +26,7 @@ Each command accepts a JSON file or reads standard input when the file is omitte
 | Command | Input example | Interpretation |
 | --- | --- | --- |
 | `compare` | [Binary64 words](examples/compare.json) | Compare two bit patterns with explicit rounding order and zero handling. |
+| `compare-runs` | [Saved evidence](docs/runs.md) | Compare observations across two checked candidates and distinguish matching failures. |
 | `plan` | [Rule change](examples/plan.json) | [Schedule](docs/planning.md) the affected output groups and compute evidence keys. |
 | `assess` | [Recorded verification](examples/assess.json) | [Check evidence](docs/planning.md#assess-recorded-work) against the current plan and its prerequisites. |
 | `pending` | [Same records](examples/assess.json) | [List independent work](docs/planning.md#find-the-next-independent-tasks), blocked groups and failures awaiting review. |

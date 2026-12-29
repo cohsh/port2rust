@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping
 
-from ._validation import fields, flag, text
+from ._validation import fields, flag, identities, text
 from .planning import plan
 from .workflow import _evaluate, _reproduced
 
@@ -24,10 +24,14 @@ def _assess(item, evidence):
         clean = success and not written and not stale
         completed, outputs = record["completed"], record["outputs"]
 
+    run = {}
     observed, declarations = [], "incomplete"
     current = False
     if "verification" in evidence:
-        run = fields(evidence["verification"], ("observation", "verdict", "observed", "declarations"))
+        run = fields(evidence["verification"], ("observation", "verdict", "observed", "declarations"),
+                     ("results",))
+        if "results" in run:
+            identities(run["results"])
         outdated = [key for key in ("observation", "verdict") if text(run[key]) != keys[key]]
         stale.extend(outdated)
         current = not outdated
@@ -48,6 +52,8 @@ def _assess(item, evidence):
         ),
         clean=clean,
     )
+    if current and "results" in run and run["results"].keys() != set(item["required"]):
+        raise ValueError("Expected one result identity per required case")
     return dict(**result, stale=stale, declarations=declarations if current else "incomplete")
 
 
@@ -68,7 +74,10 @@ def _report(results):
 
 def assess(project, evidence):
     """Check the full graph, including any prerequisites outside a partial rerun."""
-    groups = plan(project)["groups"]
+    return _assessment(plan(project)["groups"], evidence)
+
+
+def _assessment(groups, evidence):
     results = {}
     for name, local in _inspect(groups, evidence).items():
         results[name] = _result(groups[name], local, results)

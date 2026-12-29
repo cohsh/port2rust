@@ -58,7 +58,7 @@ def _recipe(raw, inputs, outputs, rules):
 
 def _group(row, sources, rules):
     fields(row, ("id", "depends", "inputs", "outputs", "configuration", "required", "policy"),
-           ("generation",))
+           ("generation", "reference"))
     group = text(row["id"])
     inputs = set(names(row["inputs"]))
     outputs = identities(row["outputs"], key=relative_path)
@@ -68,7 +68,7 @@ def _group(row, sources, rules):
         recipe, requests = _recipe(row["generation"], inputs, outputs, rules)
     if not inputs or not outputs or not required:
         raise ValueError(f"Group {group} needs inputs, outputs and comparison cases")
-    return group, dict(
+    item = dict(
         depends=names(row["depends"]),
         sources=_resolve(sorted(inputs), sources, "source"),
         outputs=outputs,
@@ -78,6 +78,10 @@ def _group(row, sources, rules):
         required=required,
         policy=text(row["policy"]),
     )
+    if "reference" in row:
+        reference = fields(row["reference"], ("build", "run"))
+        item["reference"] = dict(build=text(reference["build"]), run=text(reference["run"]))
+    return group, item
 
 
 def _index(project):
@@ -120,13 +124,25 @@ def _waves(groups):
 
 
 def _keys(name, item, planned):
-    dependencies = {dep: planned[dep]["keys"]["observation"] for dep in item["depends"]}
+    inputs = {dep: planned[dep]["keys"] for dep in item["depends"]}
+    dependencies = {dep: keys["observation"] for dep, keys in inputs.items()}
     content = _key("content", name, item["sources"], item["outputs"], dependencies)
     recipe = item["generation"]
     generation = _key("generation", content, recipe) if recipe else None
-    observation = _key("observation", content, generation, item["configuration"], sorted(item["required"]))
+    reference_keys = {}
+    if "reference" in item:
+        # Fall back to the complete dependency identity if its original is not isolated.
+        def parents(stage):
+            return {dep: keys.get(stage, keys["observation"]) for dep, keys in inputs.items()}
+
+        ref = item["reference"]
+        build = _key("reference-build", name, item["sources"], ref["build"], parents("reference_build"))
+        run = _key("reference-run", build, ref["run"], item["required"], parents("reference_observation"))
+        reference_keys.update(reference_build=build, reference_observation=run)
+    observation = _key("observation", content, generation, item["configuration"],
+                       sorted(item["required"]), *reference_keys.values())
     return dict(generation=generation, observation=observation,
-                verdict=_key("verdict", observation, item["policy"]))
+                verdict=_key("verdict", observation, item["policy"]), **reference_keys)
 
 
 def _selection(groups, changed):
