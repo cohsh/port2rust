@@ -2,7 +2,7 @@
 
 Port2Rust plans affected work and checks numerical results, source coverage and declaration names when porting scientific programs to Rust. It also checks whether a verification run covered every required case. The library and command line use Python 3.10 or later and have no runtime dependencies outside the standard library.
 
-Port2Rust operates on records supplied by a project. It does not translate source files or run a solver. A project retains its language frontend, build process, test inputs and acceptance criteria.
+Port2Rust operates on project records. Its [regeneration API](docs/regeneration.md) can call a project’s own translator and connector. The project retains its language frontend, build process, solver, test inputs and acceptance criteria.
 
 ## Try it from the source directory
 

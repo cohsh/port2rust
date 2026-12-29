@@ -5,34 +5,50 @@ from collections import Counter
 from ._validation import fields, flag, identities, names, sequence, text
 
 
+def _coverage(expected, observed):
+    return dict(missing=sorted(expected - observed), unexpected=sorted(observed - expected))
+
+
 def _reproduction(group, clean):
     requests = names(group["requests"])
     completed = names(group["completed"], unique=False)
     expected = identities(group["expected_outputs"])
     outputs = identities(group["outputs"])
+    differences = dict(
+        **_coverage(expected.keys(), outputs.keys()),
+        different=sorted(p for p in expected.keys() & outputs.keys() if expected[p] != outputs[p]),
+    )
     if group["mode"] == "handwritten":
         if requests or completed or expected or outputs:
             raise ValueError("Unexpected generation data for handwritten code")
-        return "not_applicable"
+        return "not_applicable", differences
     if group["mode"] != "generated":
         raise ValueError("Unknown output mode")
-    if not clean or not requests or not expected or requests != completed or outputs.keys() != expected.keys():
-        return "incomplete"
-    return "match" if outputs == expected else "different"
+    if (not clean or not requests or not expected or requests != completed
+            or differences["missing"] or differences["unexpected"]):
+        return "incomplete", differences
+    return ("different" if differences["different"] else "match"), differences
 
 
 def _comparison(group):
     required = names(group["required"])
     counts = Counter()
-    failed = False
+    failed = set()
     for pair in sequence(group["observed"]):
         if len(sequence(pair)) != 2 or pair[1] not in ("pass", "fail"):
             raise ValueError("Expected a case key and pass or fail")
         counts[text(pair[0])] += 1
-        failed |= pair[1] == "fail"
-    if not flag(group["current_run"]) or not required or counts != Counter(required):
-        return "incomplete"
-    return "fail" if failed else "pass"
+        if pair[1] == "fail":
+            failed.add(pair[0])
+    cases = dict(
+        **_coverage(set(required), counts.keys()),
+        repeated=sorted(key for key, count in counts.items() if count > 1),
+        failed=sorted(failed),
+    )
+    if (not flag(group["current_run"]) or not required
+            or cases["missing"] or cases["unexpected"] or cases["repeated"]):
+        return "incomplete", cases
+    return ("fail" if failed else "pass"), cases
 
 
 def _evaluate(group, *, clean):
@@ -53,16 +69,18 @@ def _evaluate(group, *, clean):
     )
     if group["declarations"] not in ("pass", "fail", "incomplete"):
         raise ValueError("Unknown declaration status")
-    reproduction = _reproduction(group, clean)
-    comparison = _comparison(group)
+    reproduction, products = _reproduction(group, clean)
+    comparison, cases = _comparison(group)
     eligible = (
         reproduction in ("match", "not_applicable")
         and comparison == "pass"
         and group["declarations"] == "pass"
     )
-    return dict(reproduction=reproduction, comparison=comparison, eligible=eligible)
+    return dict(reproduction=reproduction, comparison=comparison, eligible=eligible,
+                products=products, cases=cases)
 
 
 def evaluate(group):
     """Evaluate one independently checked run using the original workflow contract."""
-    return _evaluate(group, clean=True)
+    result = _evaluate(group, clean=True)
+    return {key: result[key] for key in ("reproduction", "comparison", "eligible")}

@@ -56,7 +56,10 @@ class EvidenceTests(unittest.TestCase):
         self.assertFalse(self.report()["field"]["eligible"])
         self.run["declarations"] = "pass"
         self.run["observed"][1][0] = "scalar"
-        self.assertEqual(self.report()["field"]["comparison"], "incomplete")
+        row = self.report()["field"]
+        self.assertEqual(row["comparison"], "incomplete")
+        self.assertEqual(row["cases"]["missing"], ["vector"])
+        self.assertEqual(row["cases"]["repeated"], ["scalar"])
         del self.records["field"]
         self.assertFalse(self.report()["step"]["ready"])
         self.assertFalse(assess(self.project, {})["ready"])
