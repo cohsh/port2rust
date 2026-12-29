@@ -1,6 +1,7 @@
 """Measure a repeatable synthetic workflow against a trusted previous package."""
 
 import argparse
+from contextlib import ExitStack
 from copy import deepcopy
 from hashlib import sha256
 import importlib.util
@@ -71,28 +72,49 @@ class Probe:
     def connect(self, name, recipe, raw):
         return {recipe["products"][0]["output"]: raw["scale"]}
 
-    def verify(self, name, group, *, reuse_observation):
+    @staticmethod
+    def binaries(root):
+        return {name: digest((root / name).read_bytes()) for name in ("original", "candidate")}
+
+    def build(self, root):
+        for path, data in (("scale.c", C), ("probe.f90", FORTRAN), ("main.rs", RUST)):
+            (root / path).write_bytes(data)
+        for cmd in (["gcc", "-c", "scale.c"],
+                    ["gfortran", "probe.f90", "scale.o", "-o", "original"],
+                    ["rustc", "-C", "linker=gcc", "main.rs", "-o", "candidate"]):
+            subprocess.check_call(cmd, cwd=root)
+        return root, self.binaries(root)
+
+    def verify(self, name, group, *, reuse_observation, prepared=None):
         if reuse_observation:
             raise ValueError("No retained observations in this workload")
         with TemporaryDirectory() as folder:
-            root = Path(folder)
-            for path, data in (("scale.c", C), ("probe.f90", FORTRAN), ("main.rs", RUST)):
-                (root / path).write_bytes(data)
-
-            def run(*cmd, data=None):
-                return subprocess.check_output(cmd, cwd=root, input=data)
-
-            run("gcc", "-c", "scale.c")
-            run("gfortran", "probe.f90", "scale.o", "-o", "original")
-            run("rustc", "-C", "linker=gcc", "main.rs", "-o", "candidate")
+            root, expected = prepared if prepared is not None else self.build(Path(folder))
+            if self.binaries(root) != expected:
+                raise ValueError("Probe changed before execution")
             value = str(int(name[1:]) + 1)
-            left = int(run("./original", data=(value + "\n").encode()), 16)
-            right = int(run("./candidate", value), 16)
+            left = int(subprocess.check_output([root / "original"], cwd=folder,
+                                               input=(value + "\n").encode()), 16)
+            right = int(subprocess.check_output([root / "candidate", value], cwd=folder), 16)
         comparison = current.compare_f64(left, right, rule=current.Rule("scaled", tolerance=0),
                                          exact_zero=True)
         keys = group["keys"]
         return dict(observation=keys["observation"], verdict=keys["verdict"], declarations="pass",
                     observed=[["scalar", "pass" if comparison.passed else "fail"]])
+
+
+class SharedBuild(Probe):
+    """All groups in this fixture have identical build inputs and different runtime inputs."""
+
+    def __init__(self, project, stack):
+        self.project = project
+        self.stack = stack
+        self.builds = 0
+
+    def prepare_checks(self, groups):
+        self.builds += 1
+        handle = self.build(Path(self.stack.enter_context(TemporaryDirectory())))
+        return dict.fromkeys(groups, handle)
 
 
 def earlier(package, project, adapter, existing, change):
@@ -142,8 +164,12 @@ def main():
     adapter = Probe(8)
     project = adapter.snapshot()
 
-    def execute(workers):
-        result = current.advance(project, records, adapter, workers=workers)
+    def execute(workers, shared=False):
+        with ExitStack() as stack:
+            runner = SharedBuild(project, stack) if shared else adapter
+            result = current.advance(project, records, runner, workers=workers)
+            if shared and runner.builds != int(bool(expected_stages)):
+                raise ValueError("Unexpected number of grouped builds")
         if not result["report"]["ready"] or result["executed"] != expected_stages:
             raise ValueError("Unexpected work or numerical mismatch")
         return result["evidence"], result["report"]
@@ -159,6 +185,7 @@ def main():
             "previous": lambda: earlier(previous, project, adapter, records, scope),
             "serial": lambda: execute(1),
             "parallel": lambda: execute(args.workers),
+            "shared": lambda: execute(args.workers, shared=True),
         }, 4)
     expected_stages = {}
     measure("unchanged", {"resume": lambda: execute(args.workers)}, 5)

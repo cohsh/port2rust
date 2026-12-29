@@ -15,6 +15,7 @@ python3 -B -m benchmarks.pipeline "$BASELINE_DIR/port2rust" --workers 4
 
 - **Sparse plan.** Select the owner of one changed rule from 10,000 independent generated groups. Both versions still validate the complete graph. The current planner computes keys only for affected groups and the prerequisites needed for those keys. Compare the entire returned plan on each of five runs.
 - **Full workflow.** Use eight independent groups with distinct inputs. A fixed Rust fixture stands in for a frontend. Each group builds a C function linked to a Fortran caller and a separate Rust program, runs both and compares the binary64 words with zero tolerance and strict signed zeros. The declaration outcome is synthetic. The baseline uses its public plan, regeneration and assessment interfaces with the same verification adapter. The current driver uses one worker or four workers.
+- **Shared build.** Use four workers for the same inputs. Prepare one pair of executables for the entire wave. All eight groups in this fixture use identical build inputs. Recheck the executable digests and run the original and Rust independently in a fresh working directory per case. The benchmark requires exactly one preparation call.
 - **One changed rule.** Keep the prior evidence, change the rule identity of one group and require exactly that group to regenerate and verify. Give the earlier planner the exact selector. The current driver derives the work from the records. Both versions must retain the other seven groups.
 - **Unchanged revision.** Resume the checked eight-group project five times. Require an empty execution list, current evidence and a passing report. This measures the cost of checking for pending work.
 
@@ -22,7 +23,7 @@ The build workloads alternate the order of implementations over four repetitions
 
 These workloads measure orchestration, compilation and execution of synthetic examples. They do not measure a production translator, declaration analysis, the time spent writing a port or either scientific application. For a consumer, also measure the actual input selection, native plan export, generation, verification and inventory update with the same supported configurations. Keep failed attempts and the cost of rework visible.
 
-## Measured example
+## Initial comparison with separate builds
 
 The following medians compare the [baseline](https://github.com/cohsh/port2rust/commit/9970f0a47ba0f31a4449a6c36d19b491caa497d3) with the [incremental driver](https://github.com/cohsh/port2rust/commit/6f747adfce686a1fa3ba48edc53100b1584ca29f) on one Linux x86-64 CPU allocation with Python 3.12.14, GCC and GNU Fortran 8.5.0 and rustc 1.98.1. The programs used the compiler defaults with GCC as the Rust linker. All plans, evidence and verdicts matched for the compared workloads.
 
@@ -34,3 +35,14 @@ The following medians compare the [baseline](https://github.com/cohsh/port2rust/
 | Resume without changes | Unmeasured | Unmeasured | 1.36 ms |
 
 The first full baseline run took 11.76 s and was included in the median. The other three took 2.20 to 2.38 s. Four-worker runs took 0.62 to 1.02 s. Parallel work accounted for most of the improvement in the eight-group batch. The one-group workload showed little difference. On an unchanged project the driver performed no translation, connection, compilation or numerical comparison.
+
+## Grouped verification
+
+The extended benchmark checks executable identities in both modes. In the same run with the same four workers, the only change between the two columns was whether the adapter shared a build across compatible cases. The tool versions and comparison policy were the same as above.
+
+| Workload | Separate builds | Shared build |
+| --- | ---: | ---: |
+| Eight groups, median of four runs | 629.0 ms | 300.1 ms |
+| One changed group, median of four runs | 286.0 ms | 284.9 ms |
+
+The eight-group workload used eight build pairs separately and one pair when grouped. Both modes still executed all eight original and candidate pairs. The full run took 623–635 ms separately and 298–304 ms when grouped. The resulting 2.10-fold speedup applies to this build-heavy fixture. A single changed group did not benefit appreciably. Different build configurations require separate artifacts.

@@ -23,7 +23,7 @@ The adapter is trusted project code. The core provides no shell, file writer or 
 | `translate(name, product)` | Apply the selected frontend for one request in the named group. Return an intermediate object or handle. Raise on failure. A missing result (`None`) stops generation. |
 | `connect(name, recipe, raw)` | Apply the connector once. The normalized recipe includes the ordered rule identities and all products, including direct header products. The ordered `raw` mapping contains the results keyed by request ID. Return every final output as a package-relative path mapped to bytes, including unexpected outputs. Raise on failure. |
 
-The driver checks the selected plan before and after generation, calls the frontend in declared order, skips direct products during translation and skips handwritten groups entirely. It hashes final bytes once per path. It never edits the expected identities. The project must provide a stable snapshot throughout execution. Endpoint checks cannot detect a transient modification that was reversed.
+The driver checks the selected plan before and after generation, submits frontend requests in declared order, skips direct products during translation and skips handwritten groups entirely. It hashes final bytes once per path. It never edits the expected identities. The project must provide a stable snapshot throughout execution. Endpoint checks cannot detect a transient modification that was reversed.
 
 `regenerate` returns generation evidence. A successful call means the stages returned. Inspect `assess` for the actual outcome. `products` separates missing, unexpected and different files. `cases` reports missing, unexpected, repeated and failed comparisons. An incomplete set takes precedence over content differences. Even a perfect match needs declaration and numerical verification before integration.
 
@@ -59,4 +59,16 @@ A generation mismatch stops verification of that group. A failed comparison or n
 
 Both `advance` and `regenerate` accept `workers`. The default of one executes callbacks on the calling thread. Select a larger positive integer only when the adapter permits concurrent calls, has separate workspaces and fits the available resources. Account for processes, threads and memory used inside each callback. A single thread pool serves the run. Python threads suit callbacks that wait for separate tools or perform I/O.
 
-Ready groups share a dependency wave. Generation holds intermediate objects for at most one batch of groups, bounded by the worker count. Frontend requests within a group may run concurrently. Each connector receives its raw results in the declared order and runs once. Verification can run concurrently across independent groups. Keep any required sequencing inside a case, such as running the original before the candidate, in the adapter. The next wave starts after the preceding wave finishes.
+Ready groups share a dependency wave. Generation holds intermediate objects for at most one batch of groups, bounded by the worker count. Frontend requests within a group may run concurrently. As soon as the last request for a group finishes, its connector gets priority over pending translations. It can start while another group is still translating. Each connector receives its raw results in the declared order and runs once. Returned records follow the plan. Verification can run concurrently across independent groups. Keep any required sequencing inside a case, such as running the original before the candidate, in the adapter. The next wave starts after the preceding wave finishes.
+
+## Prepare checks together
+
+Optionally implement `prepare_checks(groups)`. The driver calls it once per wave with fresh verifications, after generation checks and before any numerical comparisons in that wave. The mapping contains just the unblocked groups requiring new observations. A policy-only replay receives no prepared handle. If a replay needs new observations because the raw artifacts are unavailable, the adapter must prepare those inputs itself.
+
+Return a mapping with exactly the requested group IDs and one non-null handle per ID. The driver passes the corresponding handle to `verify` as the keyword argument `prepared`. A missing or unexpected ID aborts the attempt. Adapters without the hook keep the original method signature.
+
+Use one build per compatible toolchain, dependency set, profile and target selection. Confirm the actual targets and verify executable identities before use. A handle can refer to common read-only artifacts. Keep per-case mutable state, outputs and temporary files separate. The adapter owns resource lifetimes. See [SharedBuild](../benchmarks/pipeline.py) for a working example. For original artifacts retained between attempts, apply the [reference checks](runs.md).
+
+## Measure one cycle
+
+Pass an empty dictionary as `timings` to `advance`. The driver records wall seconds for `total` and accumulates `generation`, `preparation` and `verification` for phases entered across waves. Preparation includes dispatch setup even without a build hook. Total also includes planning and snapshot checks. If a callback raises, elapsed times through the interruption remain available. Keep timings separate from acceptance decisions and evidence keys.

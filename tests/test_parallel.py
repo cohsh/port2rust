@@ -31,3 +31,34 @@ class ConcurrentTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "broken variant"):
             advance(adapter.snapshot(), {}, adapter, workers=2)
         self.assertFalse(adapter.calls)
+
+    def test_connector_can_release_an_unrelated_frontend(self):
+        from hashlib import sha256
+        from threading import Event
+
+        adapter = Adapter()
+        io = adapter.project["groups"][2]
+        io["generation"] = dict(toolchain="other", rules=["join"], products=[
+            dict(source="io.c", request="io", variant="normal", output="src/io.rs")
+        ])
+        io["outputs"] = {"src/io.rs": sha256(b"io").hexdigest()}
+        connected = Event()
+        translate, connect = adapter.translate, adapter.connect
+
+        def frontend(name, product):
+            if name == "io":
+                # A bounded observation makes a scheduling regression fail instead of hanging.
+                self.assertTrue(connected.wait(10))
+                return b"io"
+            return translate(name, product)
+
+        def connector(name, recipe, raw):
+            if name == "io":
+                return {"src/io.rs": raw["io"]}
+            self.assertEqual(list(raw), ["scalar", "vector"])
+            connected.set()
+            return connect(name, recipe, raw)
+
+        adapter.translate, adapter.connect = frontend, connector
+        records = regenerate(adapter.snapshot(), adapter, workers=3)
+        self.assertEqual(list(records), ["field", "io"])

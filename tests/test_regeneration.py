@@ -173,3 +173,44 @@ class RegenerationTests(unittest.TestCase):
         previous["io"]["verification"]["observed"].clear()
         self.assertEqual(repeated["report"], assess(self.project, repeated["evidence"]))
         self.assertTrue(repeated["report"]["ready"])
+
+    def test_batch_includes_only_new_verifications(self):
+        prepared = []
+        original = self.adapter.verify
+
+        def prepare(groups):
+            prepared.append(list(groups))
+            return {name: item["keys"]["observation"] for name, item in groups.items()}
+
+        def verify(name, group, *, reuse_observation, prepared=None):
+            expected = None if reuse_observation else group["keys"]["observation"]
+            self.assertEqual(prepared, expected)
+            return original(name, group, reuse_observation=reuse_observation)
+
+        self.adapter.prepare_checks = prepare
+        self.adapter.verify = verify
+        first = advance(self.project, {}, self.adapter)
+        self.assertEqual(prepared, [["field", "io"], ["step"]])
+        self.adapter.project["groups"][1]["policy"] = "revised"
+        again = advance(self.adapter.snapshot(), first["evidence"], self.adapter)
+        self.assertEqual(again["executed"], {"field": ["recompare"]})
+        self.assertEqual(len(prepared), 2)
+
+    def test_batch_failure_stops_before_numerical_checks(self):
+        for outputs in ({"field": 1}, {"field": 1, "io": None}, {"field": 1, "io": 2, "extra": 3}):
+            self.adapter.prepare_checks = lambda requested: outputs
+            with self.subTest(outputs=outputs), self.assertRaisesRegex(ValueError, "prepared"):
+                advance(self.project, {}, self.adapter)
+            self.assertFalse(any(stage == "verify" for _, stage in self.adapter.calls))
+
+    def test_timings_are_separate_from_acceptance(self):
+        times = {}
+        result = advance(self.project, {}, self.adapter, timings=times)
+        self.assertEqual(set(times), {"generation", "preparation", "verification", "total"})
+        self.assertTrue(all(0 <= seconds <= times["total"] for seconds in times.values()))
+        self.assertEqual(result["report"], assess(self.project, result["evidence"]))
+        self.adapter.translate = lambda *args: None
+        failure = {}
+        with self.assertRaises(ValueError):
+            advance(self.project, {}, self.adapter, timings=failure)
+        self.assertEqual(set(failure), {"generation", "total"})
