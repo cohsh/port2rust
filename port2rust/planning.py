@@ -130,8 +130,6 @@ def _keys(name, item, planned):
 
 
 def _selection(groups, changed):
-    if changed is None:
-        return set(groups)
     kinds = ("sources", "rules", "outputs")
     fields(changed, (), kinds)
     wanted = {kind: set(names(changed.get(kind, []))) for kind in kinds}
@@ -142,6 +140,8 @@ def _selection(groups, changed):
         roles = dict(sources=item["sources"], outputs=item["outputs"],
                      rules=dict(recipe["rules"]) if recipe else {})
         for kind, entries in roles.items():
+            if not wanted[kind]:
+                continue
             hits = wanted[kind].intersection(entries)
             if hits:
                 selected.add(name)
@@ -151,20 +151,38 @@ def _selection(groups, changed):
     return selected
 
 
+def _scope(groups, waves, changed):
+    """Keep unselected prerequisites for keys only, without pulling in their other callers."""
+    if changed is None:
+        return groups, groups
+    selected = _selection(groups, changed)
+    for wave in waves:
+        for name in wave:
+            if not selected.isdisjoint(groups[name]["depends"]):
+                selected.add(name)
+    needed = selected.copy()
+    for wave in reversed(waves):
+        for name in wave:
+            if name in needed:
+                needed.update(groups[name]["depends"])
+    return selected, needed
+
+
 def plan(project, *, changed=None):
     """Return affected groups in dependency order. Omit changes for a full plan."""
     groups = _index(project)
-    selected = _selection(groups, changed)
-    planned, waves = {}, []
-    for wave in _waves(groups):
+    waves = list(_waves(groups))
+    selected, needed = _scope(groups, waves, changed)
+    planned, schedule = {}, []
+    for wave in waves:
         affected = []
         for name in wave:
-            item = groups[name]
-            item["keys"] = _keys(name, item, planned)
-            planned[name] = item
-            if name in selected or not selected.isdisjoint(item["depends"]):
-                affected.append(name)
-                selected.add(name)
+            if name in needed:
+                item = groups[name]
+                item["keys"] = _keys(name, item, groups)
+                if name in selected:
+                    affected.append(name)
+                    planned[name] = item
         if affected:
-            waves.append(affected)
-    return dict(waves=waves, groups={k: v for k, v in planned.items() if k in selected})
+            schedule.append(affected)
+    return dict(waves=schedule, groups=planned)

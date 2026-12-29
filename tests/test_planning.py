@@ -4,8 +4,9 @@ from copy import deepcopy
 import json
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
-from port2rust import plan
+from port2rust import plan, planning
 
 
 def example():
@@ -100,3 +101,15 @@ class PlanTests(unittest.TestCase):
         self.field["outputs"]["src/copy.rs"] = "v"
         with self.assertRaisesRegex(ValueError, "variant"):
             plan(self.project)
+
+    def test_sparse_keys_include_only_affected_groups_and_ancestors(self):
+        full = plan(self.project)
+        with patch.object(planning, "_keys", wraps=planning._keys) as keys:
+            partial = plan(self.project, changed={"sources": ["step.f90"]})
+        self.assertEqual([call.args[0] for call in keys.call_args_list], ["field", "step"])
+        self.assertEqual(partial["waves"], [["step"]])
+        self.assertEqual(partial["groups"], {"step": full["groups"]["step"]})
+
+    def test_shared_prerequisite_does_not_select_siblings(self):
+        self.io["depends"] = ["field"]
+        self.assertEqual(plan(self.project, changed={"outputs": ["src/step.rs"]})["waves"], [["step"]])
