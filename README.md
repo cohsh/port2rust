@@ -54,6 +54,8 @@ The suite uses [synthetic contract vectors](contracts) and runs the command exam
 
 ## Integration status
 
+Read the [consumer survey](docs/survey.md) for the current translation and verification paths and the [development plan](docs/roadmap.md) for priorities and acceptance tests.
+
 The [adoption plan](docs/adoption.md) describes potential integrations with [openmx-rs](https://github.com/cohsh/openmx-rs) and [qe-rs](https://github.com/cohsh/qe-rs). Neither integration is required to use this library. The synthetic tests do not establish compatibility with a particular solver or qualify a port for release.
 
 ## License
