@@ -48,6 +48,10 @@ Construct the rule once and reuse it across a stream of values. The JSON interfa
 
 The [API contracts](docs/contracts.md) explain why two mathematically equivalent expressions can give opposite verdicts near a rounding boundary. The [workflow guide](docs/workflow.md) covers generated and handwritten code, incomplete case matrices and reuse of evidence.
 
+## Agent workflow
+
+Use the optional [Port2Rust skill](skills/port2rust/SKILL.md) from this source tree. It connects the project planner and generation rules to independent verification and progress reporting. Keep the skill with the matching version of the repository so its relative links resolve. No agent or registration is required to use the package.
+
 ## Run the tests
 
 ```sh

@@ -1,0 +1,31 @@
+---
+name: port2rust
+description: Plan and implement connected C or Fortran changes in a scientific Rust port, diagnose regeneration differences, and verify numerical and progress claims with Port2Rust. Use for an original program with a pinned source map or a project preparing one.
+---
+
+# Port a connected calculation
+
+Use the consumer's build, translator, reference runner, inventory and project-specific guides. Use the Port2Rust version selected by the consumer. From a Port2Rust checkout, `python3 -m port2rust` accepts the [example requests](../../examples). Each request is JSON. Stop on invalid input (exit 2). Inspect failed checks (exit 1) before moving on.
+
+## Select the next unit of work
+
+1. Start at the requested observable and walk back from its real entry point. If work is open-ended, choose the first missing or failing operation blocking a reproducible input. Check partial mappings for missing branches. Record the original revision, active build, caller and observable before editing. Confirm permitted sources and retain file-specific notices.
+2. Search by operation, state read or updated, units and data layout across the allowed sources. Resolve ambiguous matches using declarations and callers. Reuse the implementation that owns the operation. Keep independent reference calculations separate. Trace includes, macros, module imports, indirect calls, shared storage, initialization and restart paths.
+3. Build the [plan](../../docs/planning.md) from confirmed edges and the existing map. Set the required input, observable, comparison policy and build pairs in advance. Run `python3 -m port2rust plan plan.json`. Update the revision in `project.rules` for each changed rule. The IDs in `changed.rules` only select work. Include all changes. Request the full graph if coverage of the change is uncertain.
+4. Assign each output group to one owner. Work independently within a wave where the project allows it. Give one integrator responsibility for shared registrations and the inventory. Resolve a missing edge or ownership conflict before scheduling the affected work.
+
+## Implement at the source of the change
+
+- For generated outputs, follow the [regeneration contract](../../docs/regeneration.md). Compare in a fresh location before editing. Locate the first divergence in active source, typed declarations, raw translation, restored bindings, connector or final bytes. Reduce the failure to a regression. Fix the responsible rule, expand to every consumer, and repeat. For intentional updates use the project's writer with a recovery point, then require a new comparison without writing.
+- For handwritten outputs, trace each argument, read, write and return through the caller. Connect the implementation to the actual module and build. A generated signature or an uncalled body leaves the path incomplete.
+- For C, test signedness, promotions, macro evaluation count, linkage, layout, pointer strides, overlapping arguments and write order. Preserve the original sequence even when a temporary would look simpler. Check reduction order and the original accumulator.
+- For Fortran, resolve kinds, generic calls, lower bounds, column-major strides, optional arguments, saved state, defined elements and caller-visible mutations. Keep original declaration spelling through case-insensitive lookup. Check native ABI boundaries independently.
+- For both, resolve function, argument and local declaration IDs per scope and variant. Run `bindings` on that mapping. Inspect exceptions and missing coverage. Check indexing, operation order, precision, control flow and rounding separately.
+
+## Qualify, update and resume
+
+Run the original and Rust independently on the same inputs. Confirm normal exit, dimensions, event order, units, convergence, iteration counts and retained values. Apply [the numerical contract](../../docs/contracts.md) only to paired finite fields with the project's exact rule. Keep bitwise obligations and undefined behavior separate. Preserve the first difference, including the case, index and operands. Never relax a criterion to advance a progress counter.
+
+Run `python3 -m port2rust assess assessment.json` on the complete plan and one recorded attempt per stage. Inspect stale keys, product differences, missing or repeated cases, failed declarations and blocked prerequisites. Recompare intact observations only when their key and prerequisites still match. Otherwise repeat the affected run. Resume independent work while a dependency remains unresolved.
+
+Update the native map once for the supported scope. Use `inventory` to check original counts and any line denominator. Keep partial, mapped, whole-unit and executable claims distinct. Report the checked revisions, configurations, counts, unresolved difference and next affected caller. Keep raw intermediates and logs outside distributed files.

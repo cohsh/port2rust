@@ -1,0 +1,4 @@
+interface:
+  display_name: "Port2Rust"
+  short_description: "Plan and verify C and Fortran ports to Rust"
+  default_prompt: "Use $port2rust to trace the next missing observable, port its dependencies and check the result against the original."
