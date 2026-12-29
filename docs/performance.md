@@ -1,0 +1,36 @@
+# Measuring porting throughput
+
+Use the elapsed time to obtain the same checked results. Count actual frontend requests, connector invocations and verification runs as well as accepted groups. A shorter run with missing cases, different output identities or relaxed tolerances is a regression.
+
+## Reproduce the comparison
+
+The [benchmark](../benchmarks/pipeline.py) needs Python 3.10 or later, GCC, GNU Fortran and rustc. It builds small programs under the process temporary directory. Use a private build area with execution enabled. Use only a trusted baseline because the benchmark imports its Python package.
+
+From the repository root, with `BASELINE_DIR` set to an empty directory outside the checkout, extract the earlier package and run the comparison.
+
+```sh
+git archive 9970f0a47ba0f31a4449a6c36d19b491caa497d3 LICENSE port2rust | tar -x -C "$BASELINE_DIR"
+python3 -B -m benchmarks.pipeline "$BASELINE_DIR/port2rust" --workers 4
+```
+
+- **Sparse plan.** Select the owner of one changed rule from 10,000 independent generated groups. Both versions still validate the complete graph. The current planner computes keys only for affected groups and the prerequisites needed for those keys. Compare the entire returned plan on each of five runs.
+- **Full workflow.** Use eight independent groups with distinct inputs. A fixed Rust fixture stands in for a frontend. Each group builds a C function linked to a Fortran caller and a separate Rust program, runs both and compares the binary64 words with zero tolerance and strict signed zeros. The declaration outcome is synthetic. The baseline uses its public plan, regeneration and assessment interfaces with the same verification adapter. The current driver uses one worker or four workers.
+- **One changed rule.** Keep the prior evidence, change the rule identity of one group and require exactly that group to regenerate and verify. Give the earlier planner the exact selector. The current driver derives the work from the records. Both versions must retain the other seven groups.
+- **Unchanged revision.** Resume the checked eight-group project five times. Require an empty execution list, current evidence and a passing report. This measures the cost of checking for pending work.
+
+The build workloads alternate the order of implementations over four repetitions. The timer includes planning, snapshot checks, adapter work, independent execution and final assessment. It excludes initial fixture preparation, interpreter startup and scheduler wait. The benchmark compares all evidence and assessment results and checks the names and stages executed by the incremental driver.
+
+These workloads measure orchestration, compilation and execution of synthetic examples. They do not measure a production translator, declaration analysis, the time spent writing a port or either scientific application. For a consumer, also measure the actual input selection, native plan export, generation, verification and inventory update with the same supported configurations. Keep failed attempts and the cost of rework visible.
+
+## Measured example
+
+The following medians compare the [baseline](https://github.com/cohsh/port2rust/commit/9970f0a47ba0f31a4449a6c36d19b491caa497d3) with the [incremental driver](https://github.com/cohsh/port2rust/commit/6f747adfce686a1fa3ba48edc53100b1584ca29f) on one Linux x86-64 CPU allocation with Python 3.12.14, GCC and GNU Fortran 8.5.0 and rustc 1.98.1. The programs used the compiler defaults with GCC as the Rust linker. All plans, evidence and verdicts matched for the compared workloads.
+
+| Workload | Earlier API | One worker | Four workers |
+| --- | ---: | ---: | ---: |
+| Select one of 10,000 groups | 440.2 ms | 289.3 ms | Planning is serial |
+| Build and verify eight groups | 2.297 s | 2.250 s | 0.667 s |
+| Recheck one changed group | 276.5 ms | 276.3 ms | 275.1 ms |
+| Resume without changes | Unmeasured | Unmeasured | 1.36 ms |
+
+The first full baseline run took 11.76 s and was included in the median. The other three took 2.20 to 2.38 s. Four-worker runs took 0.62 to 1.02 s. Parallel work accounted for most of the improvement in the eight-group batch. The one-group workload showed little difference. On an unchanged project the driver performed no translation, connection, compilation or numerical comparison.

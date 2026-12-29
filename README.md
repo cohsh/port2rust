@@ -65,6 +65,8 @@ python3 -m unittest discover -s tests
 
 The suite uses [synthetic contract vectors](contracts) and runs the command examples. It needs no upstream checkout, credentials, network access or compiler.
 
+The optional [throughput benchmark](docs/performance.md) measures planning and incremental execution with compiled C, Fortran and Rust fixtures.
+
 ## Integration status
 
 Read the [consumer survey](docs/survey.md) for the current translation and verification paths and the [development plan](docs/roadmap.md) for priorities and acceptance tests.
