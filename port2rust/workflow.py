@@ -51,6 +51,10 @@ def _comparison(group):
     return ("fail" if failed else "pass"), cases
 
 
+def _reproduced(status):
+    return status in ("match", "not_applicable")
+
+
 def _evaluate(group, *, clean):
     """Keep reproduction, comparison and integration eligibility distinct."""
     fields(
@@ -72,7 +76,7 @@ def _evaluate(group, *, clean):
     reproduction, products = _reproduction(group, clean)
     comparison, cases = _comparison(group)
     eligible = (
-        reproduction in ("match", "not_applicable")
+        _reproduced(reproduction)
         and comparison == "pass"
         and group["declarations"] == "pass"
     )

@@ -6,18 +6,21 @@ from port2rust import assess, pending, plan
 from test_planning import example
 
 
+def passing_run(group):
+    keys = group["keys"]
+    return dict(observation=keys["observation"], verdict=keys["verdict"],
+                observed=[[case, "pass"] for case in group["required"]], declarations="pass")
+
+
 class EvidenceTests(unittest.TestCase):
     def setUp(self):
         self.project = example()
         self.records = {}
         for name, group in plan(self.project)["groups"].items():
-            keys = group["keys"]
-            run = dict(observation=keys["observation"], verdict=keys["verdict"],
-                       observed=[[case, "pass"] for case in group["required"]], declarations="pass")
-            self.records[name] = dict(verification=run)
+            self.records[name] = dict(verification=passing_run(group))
             if group["generation"]:
                 self.records[name]["generation"] = dict(
-                    key=keys["generation"], completed=group["requests"], outputs=group["outputs"],
+                    key=group["keys"]["generation"], completed=group["requests"], outputs=group["outputs"],
                     success=True, written=False,
                 )
         self.generation = self.records["field"]["generation"]

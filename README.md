@@ -33,6 +33,10 @@ Each command accepts a JSON file or reads standard input when the file is omitte
 | `bindings` | [One resolved declaration](examples/bindings.json) | Compare spelling and category by declaration ID. An approved spelling exception stays visible. |
 | `workflow` | [One handwritten group](examples/workflow.json) | Check regeneration where applicable and require an exact match between the planned and observed cases. |
 
+## Resume a port
+
+Run `python3 -m port2rust pending assessment.json` on the current project and recorded evidence. It lists work that can start now and explains why other groups are blocked. The [incremental driver](docs/regeneration.md#resume-a-complete-workflow) runs only missing or outdated stages through a trusted adapter. Independent requests and verification groups can use a shared worker pool.
+
 ## Use the Python API
 
 ```python

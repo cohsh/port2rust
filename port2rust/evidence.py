@@ -4,7 +4,7 @@ from collections.abc import Mapping
 
 from ._validation import fields, flag, text
 from .planning import plan
-from .workflow import _evaluate
+from .workflow import _evaluate, _reproduced
 
 
 def _assess(item, evidence):
@@ -79,7 +79,7 @@ def _actions(row, record):
     """Retry stale or absent stages. Preserve failures of the current attempt."""
     actions = []
     stale = row["stale"]
-    if row["reproduction"] in ("incomplete", "different"):
+    if not _reproduced(row["reproduction"]):
         previous = record.get("generation")
         if (previous and "generation" not in stale
                 and not (previous["written"] and previous["success"])):

@@ -28,3 +28,35 @@ The driver checks the selected plan before and after generation, calls the front
 `regenerate` returns generation evidence. A successful call means the stages returned. Inspect `assess` for the actual outcome. `products` separates missing, unexpected and different files. `cases` reports missing, unexpected, repeated and failed comparisons. An incomplete set takes precedence over content differences. Even a perfect match needs declaration and numerical verification before integration.
 
 For a partial run, replace only the affected generation records in the evidence for the full project. Keep the keys attached to existing verification results. Recheck stale records and failures before updating any inventory. See the [in-memory adapter and tests](../tests/test_regeneration.py) for a synthetic example of the complete call sequence.
+
+## Resume a complete workflow
+
+```python
+from port2rust import advance
+
+project = adapter.snapshot()
+result = advance(project, prior_evidence, adapter, workers=4)
+print(result["executed"])
+print(result["report"]["ready"])
+```
+
+Start with an empty mapping for `prior_evidence`. On subsequent runs, use the last verified project records with their original keys. The driver computes a full plan once and checks the normalized snapshot at both ends. It uses the same [decision rules as pending](planning.md#find-the-next-independent-tasks) at each dependency wave. No change list is required.
+
+The returned `evidence` includes the untouched records and any new attempts. `executed` lists just the stages attempted for each active group. `report` has the same form as `assess`. Preserve earlier attempts and their diagnostics separately. The driver never installs files or updates progress.
+
+Implement one additional method on the adapter.
+
+```python
+def verify(self, name, group, *, reuse_observation):
+    ...
+```
+
+Use the normalized group, including its required cases and keys. Return the [verification record](planning.md#assess-recorded-work) from the actual run. Check the declaration policy, prerequisites and full case matrix. Set `reuse_observation=True` only through the driver's policy-change path. This flag permits reuse after checking the raw observations and their origin. If they are unavailable or inconsistent, observe again. Always run the new comparison and audit. A stale result returned by the adapter remains stale.
+
+A generation mismatch stops verification of that group. A failed comparison or name check blocks its dependents. Independent groups can still finish. Return a failed verification record for an ordinary scientific mismatch. An exception signals an execution error and aborts the batch. Keep adapter diagnostics for recovery.
+
+## Choose concurrency
+
+Both `advance` and `regenerate` accept `workers`. The default of one executes callbacks on the calling thread. Select a larger positive integer only when the adapter permits concurrent calls, has separate workspaces and fits the available resources. Account for processes, threads and memory used inside each callback. A single thread pool serves the run. Python threads suit callbacks that wait for separate tools or perform I/O.
+
+Ready groups share a dependency wave. Generation holds intermediate objects for at most one batch of groups, bounded by the worker count. Frontend requests within a group may run concurrently. Each connector receives its raw results in the declared order and runs once. Verification can run concurrently across independent groups. Keep any required sequencing inside a case, such as running the original before the candidate, in the adapter. The next wave starts after the preceding wave finishes.
