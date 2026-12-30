@@ -60,6 +60,32 @@ Return the named counts in [inventory cases](../contracts/inventory.json). `file
 
 Executable support is a separate, explicitly tested claim. It requires a connected entry point and successful workflow evidence for the claimed configuration. No inventory result implies that a particular program runs.
 
+### Execution coverage
+
+Use `execution_coverage(required, cases)` for a single original unit at a fixed revision and build configuration. Supply the required static items independently of the runs. The adapter assigns stable IDs to the items it wants to check, such as a line number, a branch with a particular outcome or a function.
+
+Each case is a triple `(case_id, passed, reached_ids)`. Set `passed` to an explicit boolean after checking execution and comparison. Include failed runs even when they produced no hit records. The three inputs `required`, `cases` and each `reached_ids` accept iterables, including generators. IDs can be integers, nonblank printable strings or nonempty tuples of IDs. Booleans and floats are invalid IDs. Duplicate static IDs or case IDs raise `ValueError`. Multiple visits to an item within a case or across cases count once.
+
+```python
+from port2rust import execution_coverage
+
+required = [7, ("branch", 7, 0), ("branch", 7, 1), "finish"]
+cases = [
+    ("first", True, [7, ("branch", 7, 0)]),
+    ("second", False, [7, ("branch", 7, 1)]),
+]
+report = execution_coverage(required, cases)
+assert report["covered"] == {7, ("branch", 7, 0)}
+assert report["failed_only"] == {("branch", 7, 1)}
+assert report["unreached"] == {"finish"}
+assert report["failed"] == {"second"}
+assert not report["complete"]
+```
+
+The three sets `covered`, `failed_only` and `unreached` partition the required items. An item reached in a passing case stays in `covered` even if another case fails there. The set `failed` contains every failed case ID. The set `unexpected` contains all observed item IDs outside the required set.
+
+`complete` requires a nonempty set of required items, a passing hit for every item, no failed case and no unexpected item. Check the planned case list separately with [`case_coverage`](dependency.md#api-for-existing-runners). The adapter still verifies source and run identities, declaration checks, observables and the implementation scope before recording any inventory change.
+
 ## 3. Identifier checks
 
 `check_bindings(originals, bindings, *, approved)` accepts declarations after language-specific parsing. Each original has a unique opaque declaration ID, its exact source spelling and a category. An ID identifies one declaration in its defining scope and preprocessing configuration. A binding references the ID and supplies the Rust spelling, category and optional project-owned exception ID.

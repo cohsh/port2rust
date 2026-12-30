@@ -54,6 +54,8 @@ assert result.error == 2.0**-52
 
 Construct the rule once and reuse it across a stream of values. The JSON interface uses 16 lowercase hexadecimal digits for each binary64 word, including tolerances. The Python interface accepts integer words for the operands and numeric tolerances for the rule.
 
+Use [`execution_coverage`](docs/contracts.md#execution-coverage) to find which lines, branches or functions still need a passing comparison. The report keeps failed cases visible even when another run reaches the same items.
+
 The [API contracts](docs/contracts.md) explain why two mathematically equivalent expressions can give opposite verdicts near a rounding boundary. The [workflow guide](docs/workflow.md) covers generated and handwritten code, incomplete case matrices and reuse of evidence.
 
 ## Agent workflow

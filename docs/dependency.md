@@ -23,13 +23,13 @@ Use the environment's Python for all porting commands, including child processes
 
 ## Declare and check the dependency
 
-Each consumer owns a short declaration, for example in `tools/port2rust_pin.py`. The pin for release 0.3.0 is
+Each consumer owns a short declaration, for example in `tools/port2rust_pin.py`. The pin for release 0.3.3 is
 
 ```python
 from port2rust_runtime import require
 
-PIN = "1e205ca88419e9c84749c3514770b08e0edc836b5852c503d08d8e87f5d5ad43"
-core = require("0.3.0", PIN, contract=1)
+PIN = "b88b17d54019bf343a03f154894724cd5addfc4a987846cc506d9bb73b80f3a0"
+core = require("0.3.3", PIN, contract=1)
 ```
 
 Use the resulting module directly. The bootstrap selects the archive next to itself by digest, checks the bytes before import and verifies loaded module origins, version and contract. A missing loader, wrong or missing archive, shadowing or an incompatible contract stops the check. No local implementation or unpinned installation takes over. Keep the interpreter, bootstrap and directory trusted and unchanged during a run.
@@ -47,4 +47,5 @@ From a reviewed release, run `python3 -IB port2rust_runtime.py` without argument
 - `encode_f64` and `decode_f64` convert binary64 words without a decimal round trip. Use [the existing rules](contracts.md) and `compare_f64` for decisions.
 - `tally(rows)` consumes pairs of a hashable bucket and a nonnegative integer weight. It returns each bucket's row count and sum of weights. Group repeated source mappings in the native inventory first.
 - `case_coverage(required, observed)` accepts iterable case IDs, including tuples. Its `complete` flag requires a nonempty exact match with no duplicates. It reports missing, unexpected and repeated IDs as sets. Native drivers remain responsible for output validity.
+- [`execution_coverage(required, cases)`](contracts.md#execution-coverage) combines reached item IDs across comparisons for one unit. It separates missing items, items reached only in failures and failed cases. It leaves source status decisions to the adapter.
 - `connect_ready(requests, work, translate, connect, workers=1)` takes a mapping of targets to nonempty request sequences and an ordered iterable of target and request pairs. Request IDs must be hashable and cannot be null. The function checks exact coverage before executing. `translate(target, request)` writes intermediate artifacts in the project's workspace and raises on failure. `connect(target)` consumes them once ready. Results follow target declaration order. It shares the scheduler used by the [in-memory interface](regeneration.md).

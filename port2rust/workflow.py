@@ -1,6 +1,7 @@
 """Evaluate one output group and one independently selected verification run."""
 
 from collections import Counter
+from collections.abc import Iterable
 
 from ._validation import fields, flag, identities, names, sequence, text
 
@@ -36,6 +37,54 @@ def case_coverage(required, observed):
     repeated = {key for key, count in actual.items() if count > 1}
     complete = bool(expected) and expected == actual and not repeated
     return dict(complete=complete, repeated=repeated, **_coverage(expected.keys(), actual.keys()))
+
+
+def _execution_id(value):
+    # Keep integer locations distinct from True, False and integral floats.
+    if type(value) is int:
+        return value
+    if isinstance(value, tuple) and value:
+        return tuple(map(_execution_id, value))
+    return text(value)
+
+
+def _records(items):
+    if isinstance(items, (str, bytes, bytearray)) or not isinstance(items, Iterable):
+        raise ValueError("Expected an iterable of records or IDs")
+    return items
+
+
+def execution_coverage(required, cases):
+    """Combine hits for one fixed unit and configuration without assigning an inventory status."""
+    expected = set()
+    for item in map(_execution_id, _records(required)):
+        if item in expected:
+            raise ValueError("Duplicate required item")
+        expected.add(item)
+
+    seen, failed = set(), set()
+    passed_hits, failed_hits = set(), set()
+    for row in _records(cases):
+        if len(sequence(row)) != 3:
+            raise ValueError("Expected a case ID, a comparison outcome and reached IDs")
+        case, passed, hits = row
+        case = _execution_id(case)
+        if case in seen:
+            raise ValueError("Duplicate execution case")
+        seen.add(case)
+        if not flag(passed):
+            failed.add(case)
+        target = passed_hits if passed else failed_hits
+        target.update(map(_execution_id, _records(hits)))
+
+    # Loops and overlapping cases may hit an item many times. The required
+    # matrix contains each static item once, regardless of execution counts.
+    coverage = case_coverage(expected, passed_hits | failed_hits)
+    return dict(complete=coverage["complete"] and not failed,
+                covered=expected & passed_hits,
+                failed_only=(expected & failed_hits) - passed_hits,
+                unreached=coverage["missing"], unexpected=coverage["unexpected"],
+                failed=failed)
 
 
 def _comparison(group):
