@@ -38,6 +38,8 @@ The installer refuses global installation and conflicting files. The same bootst
 
 ## Upgrade and roll back
 
+[Register each consumer](feedback.md) when adopting Port2Rust. Use the same release procedure when returning shared improvements and updating pins.
+
 From a reviewed release, run `python3 -IB port2rust_runtime.py` without arguments to report the proposed digest. Review changes to the code, contract and notices before changing a consumer pin. Compare the earlier and current tools on identical inputs. Test missing and mismatched archives, isolated imports, progress denominators and failure cases. Roll back the consumer adapter and its pin together.
 
 ## API for existing runners

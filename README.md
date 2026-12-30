@@ -72,6 +72,8 @@ The optional [throughput benchmark](docs/performance.md) measures planning and i
 
 For offline use from another port, [prepare a pinned library](docs/dependency.md) in a trusted tool interpreter. The bootstrap works with isolated Python and verifies the archive before import. Use the consumer's declared digest.
 
+When a port exposes a reusable improvement, follow the [feedback and release procedure](docs/feedback.md). Register each new consumer once. The offline checker identifies pending updates without touching running jobs or adding work to the numerical loop.
+
 ## Integration status
 
 Read the [consumer survey](docs/survey.md) for the current translation and verification paths and the [development plan](docs/roadmap.md) for priorities and acceptance tests.

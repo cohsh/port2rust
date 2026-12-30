@@ -1,11 +1,17 @@
 ---
 name: port2rust
-description: Plan and implement connected C or Fortran changes in a scientific Rust port, diagnose regeneration differences, and verify numerical and progress claims with Port2Rust. Use for an original program with a pinned source map or a project preparing one.
+description: Plan and implement connected C or Fortran changes in a scientific Rust port, diagnose regeneration differences, and verify numerical and progress claims with Port2Rust. Use when adopting Port2Rust, improving its shared tools from a consumer or updating dependent ports.
 ---
 
 # Port a connected calculation
 
 Use the consumer's build, translator, reference runner, inventory and project-specific guides. Use the Port2Rust version selected by the consumer. From a Port2Rust checkout, `python3 -m port2rust` accepts the [example requests](../../examples). Each request is JSON. Stop on invalid input (exit 2). Inspect failed checks (exit 1) before moving on.
+
+## Maintain the shared dependency
+
+Apply the [feedback and release procedure](../../docs/feedback.md) to every port using Port2Rust. Register a new consumer once. At session start check only its pin against the latest verified stable library. Use the pinned project entry points for acceptance. Source-tree CLI examples exercise the development version.
+
+When a port reveals a common defect or repeated cost, correct the owner in Port2Rust, measure the affected path and publish the verified change through the authorized workflow. At a release checkpoint, check all registered consumers once, prepare changed pins, verify and publish each compatible update. Keep blocked ports on their previous working version. Continue independent porting while checks run. Avoid network checks per unit and redundant builds.
 
 ## Select the next unit of work
 
