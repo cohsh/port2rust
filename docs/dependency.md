@@ -23,13 +23,13 @@ Use the environment's Python for all porting commands, including child processes
 
 ## Declare and check the dependency
 
-Each consumer owns a short declaration, for example in `tools/port2rust_pin.py`. The pin for release 0.2.0 is
+Each consumer owns a short declaration, for example in `tools/port2rust_pin.py`. The pin for release 0.3.0 is
 
 ```python
 from port2rust_runtime import require
 
-PIN = "67e6209f79cf27200e28b17458c3bc2ff9b02a546adaed1f3ef716c8e106e246"
-core = require("0.2.0", PIN, contract=1)
+PIN = "1e205ca88419e9c84749c3514770b08e0edc836b5852c503d08d8e87f5d5ad43"
+core = require("0.3.0", PIN, contract=1)
 ```
 
 Use the resulting module directly. The bootstrap selects the archive next to itself by digest, checks the bytes before import and verifies loaded module origins, version and contract. A missing loader, wrong or missing archive, shadowing or an incompatible contract stops the check. No local implementation or unpinned installation takes over. Keep the interpreter, bootstrap and directory trusted and unchanged during a run.

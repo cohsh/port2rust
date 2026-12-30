@@ -17,7 +17,15 @@ Use content identities derived from verified bytes or immutable records. Short l
 
 ## Selection and evidence keys
 
-`changed` can contain any combination of `sources`, `rules` and `outputs` arrays. Every selector must be in use. Supply all changes. If a mapping or edge disappeared, or the extent of a change is uncertain, request a full plan. Only direct owners and their transitive consumers appear in the result. Unchanged prerequisites still contribute to identities. The entire graph must validate, including disconnected groups.
+`changed` can contain any combination of `sources`, `rules`, `outputs` and `paths` arrays. Every selector must be in use. Supply all changes. If a mapping or edge disappeared, or the extent of a change is uncertain, request a full plan. Only direct owners and their transitive consumers appear in the result. Unchanged prerequisites still contribute to identities. The entire graph must validate, including disconnected groups.
+
+Use `paths` for a mixed list of original and Rust paths. Each path selects every group that uses it as an input or owns it as an output. A path shared by the original and Rust trees selects both roles. Use `sources` or `outputs` to select a specific role. Rule IDs are only selected by `rules`. The selection does not change the evidence keys.
+
+```python
+from port2rust import plan
+
+affected = plan(project, changed={"paths": ["limits.h", "src/step.rs"]})
+```
 
 Process `waves` in order. Within a wave the groups are independent according to the supplied edges. Use `groups` for the normalized records. Keep the product order within each group. The planner sorts ready group names for repeatability and leaves the input untouched.
 

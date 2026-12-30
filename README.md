@@ -36,7 +36,7 @@ Each command accepts a JSON file or reads standard input when the file is omitte
 
 ## Resume a port
 
-Run `python3 -m port2rust pending assessment.json` on the current project and recorded evidence. It lists work that can start now and explains why other groups are blocked. The [incremental driver](docs/regeneration.md#resume-a-complete-workflow) runs only missing or outdated stages through a trusted adapter. Independent requests and verification groups can use a shared worker pool.
+Run `python3 -m port2rust pending assessment.json` on the current project and recorded evidence. It lists work that can start now and explains why other groups are blocked. Use `changed.paths` in the [plan](docs/planning.md) to find all owners of a mixed list of input and output paths, including those that occur in both roles. The [incremental driver](docs/regeneration.md#resume-a-complete-workflow) runs only missing or outdated stages through a trusted adapter. Independent requests and verification groups can use a shared worker pool.
 
 ## Use the Python API
 
@@ -78,7 +78,7 @@ When a port exposes a reusable improvement, follow the [feedback and release pro
 
 Read the [consumer survey](docs/survey.md) for the current translation and verification paths and the [development plan](docs/roadmap.md) for priorities and acceptance tests.
 
-The development tools in [openmx-rs](https://github.com/cohsh/openmx-rs/blob/e7b46459207a3f80b49fe163b87dc57bb18240e4/tools/port2rust_pin.py) and [qe-rs](https://github.com/cohsh/qe-rs/blob/f4c79170498f5faef7e9a4451d8833f32dca8d6f/tools/port2rust_pin.py) pin the same Port2Rust 0.2.0 archive. Both use the library for binary64 checks and progress counts. OpenMX also uses the connector scheduler. QE uses the case coverage check. The [adoption plan](docs/adoption.md) lists the shared interfaces and the checks each project retains. Port2Rust itself needs neither consumer.
+The development tools in [openmx-rs](https://github.com/cohsh/openmx-rs/blob/e7b46459207a3f80b49fe163b87dc57bb18240e4/tools/port2rust_pin.py) and [qe-rs](https://github.com/cohsh/qe-rs/blob/f4c79170498f5faef7e9a4451d8833f32dca8d6f/tools/port2rust_pin.py) first adopted the same Port2Rust 0.2.0 archive. Both use the library for binary64 checks and progress counts. OpenMX also uses the connector scheduler. QE uses the case coverage check. The [adoption plan](docs/adoption.md) lists the shared interfaces and the checks each project retains. Port2Rust itself needs neither consumer.
 
 ## License
 

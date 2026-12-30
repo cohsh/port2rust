@@ -146,7 +146,7 @@ def _keys(name, item, planned):
 
 
 def _selection(groups, changed):
-    kinds = ("sources", "rules", "outputs")
+    kinds = ("sources", "rules", "outputs", "paths")
     fields(changed, (), kinds)
     wanted = {kind: set(names(changed.get(kind, []))) for kind in kinds}
     selected = set()
@@ -155,6 +155,10 @@ def _selection(groups, changed):
         recipe = item["generation"]
         roles = dict(sources=item["sources"], outputs=item["outputs"],
                      rules=dict(recipe["rules"]) if recipe else {})
+        # A package-relative path can be an input and an output, even in
+        # different groups. Select every owner before following dependents.
+        if wanted["paths"]:
+            roles["paths"] = item["sources"].keys() | item["outputs"].keys()
         for kind, entries in roles.items():
             if not wanted[kind]:
                 continue

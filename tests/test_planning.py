@@ -85,6 +85,26 @@ class PlanTests(unittest.TestCase):
                 row.clear()
                 row.update(saved)
 
+    def test_paths_select_both_roles_and_their_dependents(self):
+        self.project["sources"]["src/field.rs"] = "independent-source"
+        self.io["inputs"].append("src/field.rs")
+        original = deepcopy(self.project)
+        typed = plan(self.project, changed={"sources": ["src/field.rs"]})
+        self.assertEqual(typed["waves"], [["io"]])
+        output = plan(self.project, changed={"outputs": ["src/field.rs"]})
+        self.assertEqual(output["waves"], [["field"], ["step"]])
+        self.assertEqual(plan(self.project, changed={"paths": ["src/field.rs"]}), plan(self.project))
+        self.assertEqual(self.project, original)
+
+    def test_paths_combine_with_typed_changes_and_reject_unknowns(self):
+        self.assertEqual(plan(self.project, changed={"paths": ["limits.h", "src/step.rs"]}),
+                         plan(self.project, changed={"rules": ["lower"]}))
+        self.assertEqual(plan(self.project, changed={"paths": ["io.c"], "rules": ["join"]}),
+                         plan(self.project))
+        for paths in (["field.c", "unknown.f90"], ["join"], ["io.c", "io.c"], ["../io.c"]):
+            with self.subTest(paths=paths), self.assertRaises(ValueError):
+                plan(self.project, changed={"paths": paths})
+
     def test_unknown_selection(self):
         for change in ({}, {"outputs": []}, {"rules": ["join", "unknown"]}, {"typo": []}):
             with self.subTest(change=change), self.assertRaises(ValueError):

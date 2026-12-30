@@ -10,6 +10,7 @@ import unittest
 from zipfile import ZipFile
 
 import port2rust_runtime as runtime
+from port2rust import CONTRACT_VERSION, __version__
 
 
 class RuntimeTests(unittest.TestCase):
@@ -27,7 +28,7 @@ class RuntimeTests(unittest.TestCase):
         with ZipFile(BytesIO(payload)) as archive:
             self.assertEqual(archive.read("LICENSE"), (source.parent / "LICENSE").read_bytes())
 
-    def load(self, version="0.2.0", contract=1, before=""):
+    def load(self, version=__version__, contract=CONTRACT_VERSION, before=""):
         code = f"""import sys
 sys.path.insert(0, {str(self.folder)!r})
 import port2rust_runtime as runtime
