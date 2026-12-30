@@ -11,10 +11,15 @@ _REAL = Struct(">d")
 _PARAMETERS = {"scaled": ("tolerance",), "absolute_relative": ("atol", "rtol")}
 
 
-def _decode(word):
+def decode_f64(word):
     if type(word) is not int or not 0 <= word < 1 << 64:
         raise ValueError("Expected an unsigned 64-bit integer")
     return _REAL.unpack(_WORD.pack(word))[0]
+
+
+def encode_f64(value):
+    """Return the binary64 word, preserving signed zero."""
+    return _WORD.unpack(_REAL.pack(value))[0]
 
 
 def _parameter(number):
@@ -67,8 +72,8 @@ def compare_f64(
     if not isinstance(rule, Rule):
         raise ValueError("Expected a Rule")
     flag(exact_zero)
-    reference = _decode(reference_bits)
-    candidate = _decode(candidate_bits)
+    reference = decode_f64(reference_bits)
+    candidate = decode_f64(candidate_bits)
     error = abs(candidate - reference)
     if not isfinite(reference) or not isfinite(candidate):
         return Comparison("nonfinite_input", error)

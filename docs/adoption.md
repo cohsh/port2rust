@@ -2,6 +2,8 @@
 
 ## Dependency boundary
 
+Use the [offline setup and release contract](dependency.md) for project tools. The shared scheduler, case coverage and progress tally also support existing runners without requiring a second orchestration layer.
+
 Use a small Python library for development. Both consumers already coordinate their checks in Python. A function call per value avoids process startup and serialization in the innermost comparison. Maintain Python 3.10 compatibility for the first shared module and test it on the versions used by both adapters. A consumer may still require a newer interpreter.
 
 The `port2rust` package provides comparison, inventory, binding and workflow checks, [planning and assessment](planning.md) and [regeneration through an adapter](regeneration.md). Adopt each interface independently in a consumer after checking compatibility. The core takes values and returns results. It should neither discover repositories nor run compilers, write files, contact a service, interpret project configuration or publish results.

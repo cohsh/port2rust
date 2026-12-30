@@ -68,11 +68,15 @@ The suite uses [synthetic contract vectors](contracts) and runs the command exam
 
 The optional [throughput benchmark](docs/performance.md) measures planning and incremental execution with compiled C, Fortran and Rust fixtures.
 
+## Development dependency
+
+For offline use from another port, [prepare a pinned library](docs/dependency.md) in a trusted tool interpreter. The bootstrap works with isolated Python and verifies the archive before import. Use the consumer's declared digest.
+
 ## Integration status
 
 Read the [consumer survey](docs/survey.md) for the current translation and verification paths and the [development plan](docs/roadmap.md) for priorities and acceptance tests.
 
-The [adoption plan](docs/adoption.md) describes potential integrations with [openmx-rs](https://github.com/cohsh/openmx-rs) and [qe-rs](https://github.com/cohsh/qe-rs). Neither integration is required to use this library. The synthetic tests do not establish compatibility with a particular solver or qualify a port for release.
+The [adoption plan](docs/adoption.md) describes how to integrate with [openmx-rs](https://github.com/cohsh/openmx-rs) and [qe-rs](https://github.com/cohsh/qe-rs). Neither integration is required to use this library. The synthetic tests do not establish compatibility with a particular solver or qualify a port for release.
 
 ## License
 

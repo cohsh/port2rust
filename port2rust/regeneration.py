@@ -12,7 +12,7 @@ from time import perf_counter
 from ._validation import relative_path
 from .evidence import _actions, _assess, _inspect, _report, _result
 from .planning import _index, plan
-from .workflow import _reproduced
+from .workflow import _reproduced, case_coverage
 
 
 def _outputs(products):
@@ -26,10 +26,14 @@ def _outputs(products):
     return result
 
 
-@contextmanager
-def _execution(adapter, groups, changed, workers):
+def _pool(workers):
     if type(workers) is not int or workers < 1:
         raise ValueError("Expected a positive worker count")
+    return ThreadPoolExecutor(max_workers=workers) if workers > 1 else nullcontext()
+
+
+@contextmanager
+def _execution(adapter, groups, changed, workers):
     # The full graph has already passed ownership and cycle checks. Comparing
     # its normalized inputs also checks all prerequisites without rehashing.
     expected = groups
@@ -44,7 +48,7 @@ def _execution(adapter, groups, changed, workers):
             raise ValueError("Project changed relative to the selected plan")
 
     check_snapshot()
-    with ThreadPoolExecutor(max_workers=workers) if workers > 1 else nullcontext() as pool:
+    with _pool(workers) as pool:
         yield pool
     check_snapshot()
 
@@ -57,12 +61,54 @@ def _submit(pool, function, *args):
     return result
 
 
+def _schedule(requests, queue, translate, connect, pool, workers):
+    """Prioritize ready connectors and return results in the requested group order."""
+    running, records = {}, {}
+    remaining = {name: len(keys) for name, keys in requests.items()}
+    while queue or running:
+        while queue and len(running) < workers:
+            name, key = queue.popleft()
+            if key is None:
+                future = _submit(pool, connect, name)
+            else:
+                future = _submit(pool, translate, name, key)
+            running[future] = name, key
+        done, _ = wait(running, return_when=FIRST_COMPLETED)
+        for future in done:
+            name, key = running.pop(future)
+            value = future.result()
+            if key is None:
+                records[name] = value
+            else:
+                remaining[name] -= 1
+                if not remaining[name]:
+                    queue.appendleft((name, None))
+    return {name: records[name] for name in requests}
+
+
+def connect_ready(requests, work, translate, connect, *, workers=1):
+    """Schedule disk-backed requests in project order and connect each complete group."""
+    requests = {name: tuple(keys) for name, keys in requests.items()}
+    queue = deque((name, key) for name, key in work)
+    expected = [(name, key) for name, keys in requests.items() for key in keys]
+    if (any(not keys or None in keys for keys in requests.values())
+            or not case_coverage(expected, queue)["complete"]):
+        raise ValueError("Expected all frontend requests exactly once")
+    with _pool(workers) as pool:
+        return _schedule(requests, queue, translate, connect, pool, workers)
+
+
 def _generate(names, groups, adapter, pool, workers):
-    """Prioritize ready connectors without depending on worker completion order."""
-    def connect(name, raw):
+    def translate(name, request):
+        value = adapter.translate(name, dict(products[name, request]))
+        if value is None:
+            raise ValueError(f"Missing frontend result for {name}/{request}")
+        raw[name][request] = value
+
+    def connect(name):
         group = groups[name]
         recipe = deepcopy(group["generation"])
-        units = {request: raw[request] for request in group["requests"]}
+        units = {request: raw[name][request] for request in group["requests"]}
         outputs = _outputs(adapter.connect(name, recipe, units))
         return dict(key=group["keys"]["generation"], completed=group["requests"],
                     outputs=outputs, success=True, written=False)
@@ -70,32 +116,10 @@ def _generate(names, groups, adapter, pool, workers):
     for start in range(0, len(names), workers):
         batch = names[start:start + workers]
         raw = {name: {} for name in batch}
-        queue = deque((name, product) for name in batch
-                      for product in groups[name]["generation"]["products"] if "request" in product)
-        running, records = {}, {}
-        while queue or running:
-            while queue and len(running) < workers:
-                name, product = queue.popleft()
-                if product is None:
-                    future = _submit(pool, connect, name, raw.pop(name))
-                    running[future] = name, None
-                else:
-                    future = _submit(pool, adapter.translate, name, dict(product))
-                    running[future] = name, product["request"]
-            done, _ = wait(running, return_when=FIRST_COMPLETED)
-            for future in done:
-                name, request = running.pop(future)
-                value = future.result()
-                if request is None:
-                    records[name] = value
-                elif value is None:
-                    raise ValueError(f"Missing frontend result for {name}/{request}")
-                else:
-                    raw[name][request] = value
-                    if len(raw[name]) == len(groups[name]["requests"]):
-                        queue.appendleft((name, None))
-        for name in batch:
-            yield name, records[name]
+        requests = {name: groups[name]["requests"] for name in batch}
+        products = {(name, p["request"]): p for name in batch
+                    for p in groups[name]["generation"]["products"] if "request" in p}
+        yield from _schedule(requests, deque(products), translate, connect, pool, workers).items()
 
 
 def _prepare_checks(adapter, groups, names):

@@ -6,7 +6,7 @@ from ._validation import fields, flag, identities, names, sequence, text
 
 
 def _coverage(expected, observed):
-    return dict(missing=sorted(expected - observed), unexpected=sorted(observed - expected))
+    return dict(missing=expected - observed, unexpected=observed - expected)
 
 
 def _reproduction(group, clean):
@@ -15,7 +15,7 @@ def _reproduction(group, clean):
     expected = identities(group["expected_outputs"])
     outputs = identities(group["outputs"])
     differences = dict(
-        **_coverage(expected.keys(), outputs.keys()),
+        **{k: sorted(v) for k, v in _coverage(expected.keys(), outputs.keys()).items()},
         different=sorted(p for p in expected.keys() & outputs.keys() if expected[p] != outputs[p]),
     )
     if group["mode"] == "handwritten":
@@ -30,23 +30,28 @@ def _reproduction(group, clean):
     return ("different" if differences["different"] else "match"), differences
 
 
+def case_coverage(required, observed):
+    """Check a nonempty matrix of hashable case IDs, preserving multiplicity."""
+    expected, actual = Counter(iter(required)), Counter(iter(observed))
+    repeated = {key for key, count in actual.items() if count > 1}
+    complete = bool(expected) and expected == actual and not repeated
+    return dict(complete=complete, repeated=repeated, **_coverage(expected.keys(), actual.keys()))
+
+
 def _comparison(group):
     required = names(group["required"])
-    counts = Counter()
-    failed = set()
+    observed, failed = [], set()
     for pair in sequence(group["observed"]):
         if len(sequence(pair)) != 2 or pair[1] not in ("pass", "fail"):
             raise ValueError("Expected a case key and pass or fail")
-        counts[text(pair[0])] += 1
+        observed.append(text(pair[0]))
         if pair[1] == "fail":
             failed.add(pair[0])
-    cases = dict(
-        **_coverage(set(required), counts.keys()),
-        repeated=sorted(key for key, count in counts.items() if count > 1),
-        failed=sorted(failed),
-    )
-    if (not flag(group["current_run"]) or not required
-            or cases["missing"] or cases["unexpected"] or cases["repeated"]):
+    coverage = case_coverage(required, observed)
+    complete = coverage.pop("complete")
+    cases = {key: sorted(values) for key, values in coverage.items()}
+    cases["failed"] = sorted(failed)
+    if not flag(group["current_run"]) or not complete:
         return "incomplete", cases
     return ("fail" if failed else "pass"), cases
 

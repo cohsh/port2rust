@@ -5,12 +5,11 @@ import json
 import math
 from pathlib import Path
 import re
-import struct
 import sys
 
 from . import Rule, assess, check_bindings, compare_f64, compare_runs, evaluate, pending, plan, summarize
 from ._validation import fields, text
-from .comparison import _decode
+from .comparison import decode_f64, encode_f64
 
 
 def _word(value):
@@ -30,13 +29,13 @@ def _compare(data):
     fields(data, ("reference", "candidate", "rule", "exact_zero"))
     raw = data["rule"]
     fields(raw, ("kind",), ("tolerance", "atol", "rtol"))
-    rule = Rule(raw["kind"], **{k: _decode(_word(v)) for k, v in raw.items() if k != "kind"})
+    rule = Rule(raw["kind"], **{k: decode_f64(_word(v)) for k, v in raw.items() if k != "kind"})
     result = compare_f64(
         _word(data["reference"]), _word(data["candidate"]), rule=rule, exact_zero=data["exact_zero"]
     )
     output = {"status": result.status, "error": None}
     if math.isfinite(result.error):
-        output["error"] = struct.pack(">d", result.error).hex()
+        output["error"] = f"{encode_f64(result.error):016x}"
     else:
         output["error_class"] = "nan" if math.isnan(result.error) else "infinity"
     return output, result.passed
