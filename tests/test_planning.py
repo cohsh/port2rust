@@ -133,3 +133,40 @@ class PlanTests(unittest.TestCase):
     def test_shared_prerequisite_does_not_select_siblings(self):
         self.io["depends"] = ["field"]
         self.assertEqual(plan(self.project, changed={"outputs": ["src/step.rs"]})["waves"], [["step"]])
+
+    def test_selected_waves_follow_only_selected_dependencies(self):
+        # The unchanged base and cache still supply the field's keys.
+        # A sibling using the same cache remains outside the requested work.
+        for name, depends in (("base", []), ("cache", ["base"]), ("other", ["cache"])):
+            self.project["groups"].append(dict(self.io, id=name, depends=depends,
+                                                outputs={f"src/{name}.rs": name}))
+        self.field["depends"] = ["cache"]
+        self.step["depends"].append("io")
+        for row in self.project["groups"]:
+            row["reference"] = dict(build="compiler", run="case")
+        original = deepcopy(self.project)
+        full = plan(self.project)
+        change = {"paths": ["src/io.rs", "src/field.rs"]}
+        with patch.object(planning, "_keys", wraps=planning._keys) as keys:
+            partial = plan(self.project, changed=change)
+        self.assertCountEqual([call.args[0] for call in keys.call_args_list],
+                              ["base", "cache", "field", "io", "step"])
+        self.assertEqual(full["waves"], [["base", "io"], ["cache"], ["field", "other"], ["step"]])
+        self.assertEqual(partial["waves"], [["field", "io"], ["step"]])
+        self.assertEqual(list(partial["groups"]), ["field", "io", "step"])
+        self.assertEqual(partial["groups"], {k: full["groups"][k] for k in ("field", "io", "step")})
+        self.assertEqual(partial["groups"]["field"]["depends"], ["cache"])
+        self.assertEqual(self.project, original)
+        self.project["groups"].reverse()
+        self.assertEqual(plan(self.project, changed=change), partial)
+        base = next(row for row in self.project["groups"] if row["id"] == "base")
+        base["reference"]["build"] = "another-compiler"
+        updated = plan(self.project, changed=change)
+        self.assertEqual(updated["waves"], partial["waves"])
+        self.assertEqual(updated["groups"]["io"], partial["groups"]["io"])
+        for name in ("field", "step"):
+            old = partial["groups"][name]["keys"]
+            new = updated["groups"][name]["keys"]
+            for key in old:
+                if old[key] is not None:
+                    self.assertNotEqual(old[key], new[key], (name, key))

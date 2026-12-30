@@ -23,6 +23,21 @@ The build workloads alternate the order of implementations over four repetitions
 
 These workloads measure orchestration, compilation and execution of synthetic examples. They do not measure a production translator, declaration analysis, the time spent writing a port or either scientific application. For a consumer, also measure the actual input selection, native plan export, generation, verification and inventory update with the same supported configurations. Keep failed attempts and the cost of rework visible.
 
+## Partial regeneration across dependency levels
+
+To measure how the [selected waves](planning.md#selection-and-evidence-keys) affect elapsed time, use a trusted 0.3.0 baseline with the same worker count. Set `BASELINE_DIR` to a fresh empty directory outside the checkout. This mode requires Python and GCC only.
+
+```sh
+git archive 34b3e3bb0a07be10b4d8e8cbd72469d2fadf1df7 LICENSE port2rust | tar -x -C "$BASELINE_DIR"
+python3 -B -m benchmarks.pipeline "$BASELINE_DIR/port2rust" --selected-waves --workers 4
+```
+
+Seven unchanged prerequisites form a chain. Eight changed outputs occur at different depths in the full project. Each is independent of the other seven. One final group depends on all eight. Filtering the full schedule leaves nine waves. Scheduling the selected groups directly takes two.
+
+The benchmark checks that both versions produce the same normalized groups and keys as the corresponding full plan. Each timed run regenerates nine groups and assesses their generation records. Each group preprocesses one C fixture and connects one fixed Rust product. The benchmark checks every callback count, output identity and generation record. It reports wave counts, four alternating wall-time samples per version and their medians. Repeat with `--workers 1` to measure the serial cost. No numerical verification runs in this workload.
+
+On Linux x86-64 with Python 3.12.13 and GCC 8.5.0, the median of four runs was 69.8 ms in 0.3.0 and 69.5 ms in 0.3.1 with one worker. With four workers it was 69.2 ms and 34.6 ms respectively. Both versions executed all nine requests and nine connectors with identical results. The twofold improvement applies to this partial regeneration workload.
+
 ## Initial comparison with separate builds
 
 The following medians compare the [baseline](https://github.com/cohsh/port2rust/commit/9970f0a47ba0f31a4449a6c36d19b491caa497d3) with the [incremental driver](https://github.com/cohsh/port2rust/commit/6f747adfce686a1fa3ba48edc53100b1584ca29f) on one Linux x86-64 CPU allocation with Python 3.12.14, GCC and GNU Fortran 8.5.0 and rustc 1.98.1. The programs used the compiler defaults with GCC as the Rust linker. All plans, evidence and verdicts matched for the compared workloads.

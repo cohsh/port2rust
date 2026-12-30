@@ -42,12 +42,12 @@ class RegenerationTests(unittest.TestCase):
     def run_group(self):
         evidence = regenerate(self.project, self.adapter, changed={"sources": ["limits.h"]})
         self.assertEqual(list(evidence), ["field"])
+        self.assertEqual(self.adapter.calls, [("field", key) for key in ("scalar", "vector", "join")])
         return assess(self.project, evidence)["groups"]["field"]
 
     def test_order_and_coverage(self):
         result = self.run_group()
         self.assertEqual(result["reproduction"], "match")
-        self.assertEqual(self.adapter.calls, [("field", key) for key in ("scalar", "vector", "join")])
         self.assertEqual(result["cases"]["missing"], ["scalar", "vector"])
         self.assertFalse(result["eligible"])
         self.assertEqual(regenerate(self.project, None, changed={"sources": ["step.f90"]}), {})
@@ -58,6 +58,23 @@ class RegenerationTests(unittest.TestCase):
         self.assertEqual(result["reproduction"], "different")
         self.assertEqual(result["products"]["different"], ["src/limits.rs"])
         self.assertEqual(self.project, self.adapter.snapshot())
+
+    def test_unselected_generator_still_blocks_missing_or_changed_evidence(self):
+        _, field, io = self.adapter.project["groups"]
+        field["depends"] = ["io"]
+        io["outputs"]["src/io.rs"] = sha256(b"unchanged").hexdigest()
+        io["generation"] = dict(toolchain="fixture", rules=["join"], products=[
+            dict(source="io.c", output="src/io.rs", request="read", variant="plain")
+        ])
+        self.project = self.adapter.snapshot()
+        result = self.run_group()
+        self.assertEqual(result["reproduction"], "match")
+        self.assertEqual(result["blocked_by"], ["io"])
+        self.adapter.calls.clear()
+        self.adapter.project["sources"]["io.c"] = "new"
+        with self.assertRaisesRegex(ValueError, "Project changed"):
+            self.run_group()
+        self.assertFalse(self.adapter.calls)
 
     def test_wrong_product_set(self):
         self.adapter.files["src/extra.rs"] = self.adapter.files.pop("src/limits.rs")

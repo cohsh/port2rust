@@ -111,8 +111,8 @@ def _index(project):
     return groups
 
 
-def _waves(groups):
-    graph = TopologicalSorter({name: item["depends"] for name, item in groups.items()})
+def _waves(dependencies):
+    graph = TopologicalSorter(dependencies)
     try:
         graph.prepare()
     except CycleError as exc:
@@ -191,18 +191,16 @@ def _scope(groups, waves, changed):
 def plan(project, *, changed=None):
     """Return affected groups in dependency order. Omit changes for a full plan."""
     groups = _index(project)
-    waves = list(_waves(groups))
+    waves = list(_waves({name: item["depends"] for name, item in groups.items()}))
     selected, needed = _scope(groups, waves, changed)
-    planned, schedule = {}, []
     for wave in waves:
-        affected = []
         for name in wave:
             if name in needed:
                 item = groups[name]
                 item["keys"] = _keys(name, item, groups)
-                if name in selected:
-                    affected.append(name)
-                    planned[name] = item
-        if affected:
-            schedule.append(affected)
-    return dict(waves=schedule, groups=planned)
+    if len(selected) < len(groups):
+        # Unchanged prerequisites still determine the keys and remain in
+        # depends. Only selected prerequisites can delay this execution.
+        waves = list(_waves({name: selected.intersection(groups[name]["depends"])
+                             for name in selected}))
+    return dict(waves=waves, groups={name: groups[name] for wave in waves for name in wave})

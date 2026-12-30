@@ -29,6 +29,10 @@ affected = plan(project, changed={"paths": ["limits.h", "src/step.rs"]})
 
 Process `waves` in order. Within a wave the groups are independent according to the supplied edges. Use `groups` for the normalized records. Keep the product order within each group. The planner sorts ready group names for repeatability and leaves the input untouched.
 
+For a partial plan, a group starts in the first wave if none of its prerequisites are selected. Every other group starts one wave after its latest selected prerequisite. The planner retains the complete `depends` list and computes the same keys as in a full plan. An omitted prerequisite can still block [assessment](#assess-recorded-work) if its evidence is missing or stale.
+
+For example, use `changed={"paths": ["io.c", "src/step.rs"]}` with the [example project](../examples/plan.json). The result has one wave, `[["io", "step"]]`. The unchanged `field` still contributes to the keys for `step`. If `field` also changes, `step` must wait for it.
+
 | Key | Included facts |
 | --- | --- |
 | `generation` | Group ID, original and expected output identities, prerequisite observation keys, ordered recipe and toolchain. Null for handwritten groups. |

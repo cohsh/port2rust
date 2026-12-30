@@ -1,8 +1,10 @@
 """Measure a repeatable synthetic workflow against a trusted previous package."""
 
 import argparse
+from collections import Counter, deque
 from contextlib import ExitStack
 from copy import deepcopy
+from functools import partial
 from hashlib import sha256
 import importlib.util
 import json
@@ -127,7 +129,7 @@ def earlier(package, project, adapter, existing, change):
     return records, package.assess(project, records)
 
 
-def measure(label, methods, repetitions):
+def measure(label, methods, repetitions, **details):
     samples = {key: [] for key in methods}
     expected = None
     for index in range(repetitions):
@@ -139,20 +141,84 @@ def measure(label, methods, repetitions):
                 expected = result
             if result != expected:
                 raise ValueError(f"Different result for {label} in {key}")
-    print(json.dumps(dict(workload=label, seconds=samples,
+    print(json.dumps(dict(workload=label, seconds=samples, **details,
                           medians={k: median(v) for k, v in samples.items()})), flush=True)
     return expected
+
+
+class SelectedProbe(Probe):
+    """Exercise independent generated outputs at different depths of the full graph."""
+
+    def __init__(self):
+        super().__init__(16)
+        self.calls = deque()
+        rows = self.project["groups"]
+        # Seven unchanged prerequisites form a chain. One changed group is
+        # independent and each of the other seven uses one link in the chain.
+        for index in range(7):
+            if index:
+                rows[index]["depends"] = [rows[index - 1]["id"]]
+            rows[index + 8]["depends"] = [rows[index]["id"]]
+        leaves = rows[7:15]
+        rows[-1]["depends"] = [row["id"] for row in leaves]
+        self.change = {"outputs": [path for row in leaves for path in row["outputs"]]}
+
+    def translate(self, name, product):
+        self.calls.append((name, "translate"))
+        source = subprocess.check_output(["gcc", "-E", "-P", "-x", "c", "-"], input=C)
+        if source.split() != C.split():
+            raise ValueError("Unexpected C preprocessing result")
+        return super().translate(name, product)
+
+    def connect(self, name, recipe, raw):
+        self.calls.append((name, "connect"))
+        return super().connect(name, recipe, raw)
+
+
+def selected_waves(previous, workers):
+    adapter = SelectedProbe()
+    project = adapter.snapshot()
+    full = current.plan(project)["groups"]
+    expected = {row["id"]: full[row["id"]] for row in project["groups"][7:]}
+    calls = Counter((name, stage) for name in expected for stage in ("translate", "connect"))
+    packages = {"previous": previous, "current": current}
+    waves = {}
+    for key, package in packages.items():
+        selected = package.plan(project, changed=adapter.change)
+        if selected["groups"] != expected:
+            raise ValueError(f"Unexpected selection or keys in {key}")
+        waves[key] = len(selected["waves"])
+
+    def run(package):
+        adapter.calls.clear()
+        records = package.regenerate(project, adapter, changed=adapter.change, workers=workers)
+        if Counter(adapter.calls) != calls or records.keys() != expected.keys():
+            raise ValueError("Unexpected frontend or connector work")
+        results = package.assess(project, records)["groups"]
+        if any(results[name]["reproduction"] != "match" for name in expected):
+            raise ValueError("Generated output mismatch")
+        return records
+
+    methods = {key: partial(run, package) for key, package in packages.items()}
+    measure("selected waves", methods, 4, waves=waves, workers=workers,
+            requests=len(expected), connectors=len(expected))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("baseline", type=Path, help="Trusted previous port2rust package directory")
     parser.add_argument("--workers", type=int, required=True)
+    parser.add_argument("--selected-waves", action="store_true",
+                        help="Only compare partial regeneration with the same worker count")
     args = parser.parse_args()
     spec = importlib.util.spec_from_file_location("previous", args.baseline / "__init__.py")
     previous = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = previous
     spec.loader.exec_module(previous)
+
+    if args.selected_waves:
+        selected_waves(previous, args.workers)
+        return
 
     large = Probe(10000).project
     change = {"rules": ["g0"]}
