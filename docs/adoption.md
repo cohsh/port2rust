@@ -12,6 +12,17 @@ Deliver one immutable, pure-Python archive per release. Each consumer records it
 
 The archive contains the shared package only. It has no reverse dependency on either port. Keep support for offline machines. Never fetch a tool during a comparison. An upgrade is a reviewed change of a consumer's pin, independent of when another consumer upgrades.
 
+## Current consumers
+
+The first adopters use the [0.2.0 source revision](https://github.com/cohsh/port2rust/tree/3392890e471910055e6f8a13eebe545bb19eeac3) with contract 1. Their dependency declarations contain an archive identity and one call to the loader. All archive construction, origin checks and version checks live here. Each consumer can move to another reviewed pin independently.
+
+| Project | Shared operation | Project-owned work |
+| --- | --- | --- |
+| [OpenMX](https://github.com/cohsh/openmx-rs/tree/e7b46459207a3f80b49fe163b87dc57bb18240e4/tools) | `compare_f64`, `decode_f64`, `tally`, `connect_ready` | Stream structure, first difference, convergence, translation recipes, source ordering, connector contents, native status and chart |
+| [QE](https://github.com/cohsh/qe-rs/tree/f4c79170498f5faef7e9a4451d8833f32dca8d6f/tools) | `compare_f64`, binary64 conversion, `tally`, `case_coverage` | Reference domains, exceptional values, untouched cells, probe configurations, native inventory and program support |
+
+Their original evaluators for these operations have been removed. The integrations use the shared operations inside existing project runners. The richer whole-project planning and assessment interfaces remain available separately. Language-specific declaration resolution and the decision to grant a verification scope remain with the port. A dependency update alone changes no porting status.
+
 ## Ownership and order of extraction
 
 | Step | OpenMX owner | QE owner | Extract only |

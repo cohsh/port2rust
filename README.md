@@ -76,7 +76,7 @@ For offline use from another port, [prepare a pinned library](docs/dependency.md
 
 Read the [consumer survey](docs/survey.md) for the current translation and verification paths and the [development plan](docs/roadmap.md) for priorities and acceptance tests.
 
-The [adoption plan](docs/adoption.md) describes how to integrate with [openmx-rs](https://github.com/cohsh/openmx-rs) and [qe-rs](https://github.com/cohsh/qe-rs). Neither integration is required to use this library. The synthetic tests do not establish compatibility with a particular solver or qualify a port for release.
+The development tools in [openmx-rs](https://github.com/cohsh/openmx-rs/blob/e7b46459207a3f80b49fe163b87dc57bb18240e4/tools/port2rust_pin.py) and [qe-rs](https://github.com/cohsh/qe-rs/blob/f4c79170498f5faef7e9a4451d8833f32dca8d6f/tools/port2rust_pin.py) pin the same Port2Rust 0.2.0 archive. Both use the library for binary64 checks and progress counts. OpenMX also uses the connector scheduler. QE uses the case coverage check. The [adoption plan](docs/adoption.md) lists the shared interfaces and the checks each project retains. Port2Rust itself needs neither consumer.
 
 ## License
 
