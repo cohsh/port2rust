@@ -35,6 +35,12 @@ def flag(value):
     return value
 
 
+def count(value, label):
+    if type(value) is not int or value < 0:
+        raise ValueError(f"Invalid {label} count")
+    return value
+
+
 def relative_path(value):
     path = text(value)
     if (

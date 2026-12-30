@@ -12,6 +12,7 @@ python3 -m port2rust plan examples/plan.json
 python3 -m port2rust assess examples/assess.json
 python3 -m port2rust inventory examples/inventory.json
 python3 -m port2rust bindings examples/bindings.json
+python3 -m port2rust arity examples/arity.json
 python3 -m port2rust workflow examples/workflow.json
 ```
 
@@ -32,6 +33,7 @@ Each command accepts a JSON file or reads standard input when the file is omitte
 | `pending` | [Same records](examples/assess.json) | [List independent work](docs/planning.md#find-the-next-independent-tasks), blocked groups and failures awaiting review. |
 | `inventory` | [Two original files](examples/inventory.json) | One verified file out of two accounts for 80 of 100 original lines, even though it maps to two Rust files. |
 | `bindings` | [One resolved declaration](examples/bindings.json) | Compare spelling and category by declaration ID. An approved spelling exception stays visible. |
+| `arity` | [Two resolved calls](examples/arity.json) | Check the [number of positional arguments](docs/contracts.md#4-fixed-arity-calls) before building a caller. |
 | `workflow` | [One handwritten group](examples/workflow.json) | Check regeneration where applicable and require an exact match between the planned and observed cases. |
 
 ## Resume a port

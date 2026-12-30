@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import sys
 
-from . import Rule, assess, check_bindings, compare_f64, compare_runs, evaluate, pending, plan, summarize
+from . import Rule, assess, check_bindings, check_call_arity, compare_f64, compare_runs, evaluate, pending, plan, summarize
 from ._validation import fields, text
 from .comparison import decode_f64, encode_f64
 
@@ -52,6 +52,9 @@ def dispatch(command, data):
     if command == "bindings":
         findings = check_bindings(**fields(data, ("originals", "bindings", "approved")))
         return findings, all(item in ("match", "exception") for item in findings)
+    if command == "arity":
+        result = check_call_arity(**fields(data, ("declarations", "calls")))
+        return result, not result["mismatches"]
     if command in ("assess", "pending"):
         check = assess if command == "assess" else pending
         result = check(**fields(data, ("project", "evidence")))
@@ -66,7 +69,7 @@ def dispatch(command, data):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="port2rust", description=__doc__)
-    parser.add_argument("command", choices=("assess", "compare", "compare-runs", "inventory", "bindings", "pending", "plan", "workflow"))
+    parser.add_argument("command", choices=("arity", "assess", "compare", "compare-runs", "inventory", "bindings", "pending", "plan", "workflow"))
     parser.add_argument("request", nargs="?", default="-", help="JSON file, or - for standard input")
     options = parser.parse_args(argv)
     try:

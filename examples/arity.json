@@ -1,0 +1,7 @@
+{
+  "declarations": [{"id": "matrix/update", "arity": 3}],
+  "calls": [
+    {"id": "first", "declaration": "matrix/update", "arity": 3},
+    {"id": "second", "declaration": "matrix/update", "arity": 3}
+  ]
+}

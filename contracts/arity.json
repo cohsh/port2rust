@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "base": {
+    "declarations": [{"id": "step", "arity": 3}, {"id": "reset", "arity": 0}],
+    "calls": [
+      {"id": "a", "declaration": "reset", "arity": 0},
+      {"id": "b", "declaration": "step", "arity": 3},
+      {"id": "c", "declaration": "step", "arity": 3}
+    ]
+  },
+  "cases": [
+    {"id": "zero-and-repeated-target", "replace": {}, "expected": {"checked": 3, "mismatches": []}},
+    {
+      "id": "short-and-long",
+      "replace": {
+        "calls": [
+          {"id": "z", "declaration": "step", "arity": 2},
+          {"id": "m", "declaration": "step", "arity": 3},
+          {"id": "a", "declaration": "reset", "arity": 1}
+        ]
+      },
+      "expected": {
+        "checked": 3,
+        "mismatches": [
+          {"id": "z", "declaration": "step", "expected": 3, "actual": 2},
+          {"id": "a", "declaration": "reset", "expected": 0, "actual": 1}
+        ]
+      }
+    },
+    {"id": "missing-calls", "replace": {"calls": []}, "expected": "invalid"},
+    {"id": "unknown-target", "replace": {"calls": [{"id": "a", "declaration": "other", "arity": 3}]}, "expected": "invalid"},
+    {"id": "duplicate-declaration", "replace": {"declarations": [{"id": "step", "arity": 3}, {"id": "reset", "arity": 0}, {"id": "step", "arity": 3}]}, "expected": "invalid"},
+    {"id": "duplicate-site", "replace": {"calls": [{"id": "a", "declaration": "step", "arity": 2}, {"id": "a", "declaration": "reset", "arity": 0}]}, "expected": "invalid"},
+    {"id": "negative-count", "replace": {"calls": [{"id": "a", "declaration": "step", "arity": -1}]}, "expected": "invalid"},
+    {"id": "boolean-count", "replace": {"declarations": [{"id": "step", "arity": 3}, {"id": "reset", "arity": false}]}, "expected": "invalid"}
+  ]
+}

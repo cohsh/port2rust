@@ -1,14 +1,13 @@
 """Aggregate evidence once per original path, independent of target count."""
 
-from ._validation import fields, relative_path, sequence, text
+from ._validation import count, fields, relative_path, sequence, text
 
 
 def tally(rows):
     """Count already grouped units and their weights by a project-defined bucket."""
     counts = {}
     for key, weight in rows:
-        if type(weight) is not int or weight < 0:
-            raise ValueError("Invalid line count")
+        count(weight, "line")
         files, lines = counts.get(key, (0, 0))
         counts[key] = files + 1, lines + weight
     return counts

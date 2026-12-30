@@ -35,7 +35,7 @@ class Contracts(unittest.TestCase):
 
 
 def register():
-    for name in ("binary64", "inventory", "bindings", "workflow"):
+    for name in ("binary64", "inventory", "bindings", "arity", "workflow"):
         data = suite(name)
         for case in data["cases"]:
             method = "test_" + name + "_" + case["id"].replace("-", "_")

@@ -2,7 +2,7 @@
 
 These contracts describe small library functions. A project reads its own formats, calls the functions and translates their results back into its current diagnostics. The JSON files are versioned examples of inputs and expected outcomes. JSON serialization is unnecessary on a per-value production path.
 
-Each fixture has a format version and a list of cases with unique IDs. For inventories and bindings, the string `invalid` denotes a validation error before any result is returned.
+Each fixture has a format version and a list of cases with unique IDs. For inventories, bindings and call arities, the string `invalid` denotes a validation error before any result is returned.
 
 ## 1. Numeric comparison
 
@@ -67,3 +67,13 @@ Executable support is a separate, explicitly tested claim. It requires a connect
 The fixtures use `id`, `spelling` and `category` for each declaration. An optional `exception` names an entry in the `approved` list. Return one finding per original, in input order. With no binding, report `missing`. Multiple bindings for a single declaration in this configuration give `ambiguous`. For one binding, a changed category gives `category_mismatch`. Otherwise compare the exact spelling. A spelling change with an explicitly approved exception ID gives `exception`, which must remain visible. Unapproved changes give `renamed`. Exact matches give `match`. Reject unknown IDs, duplicate originals, empty spellings and exceptions absent from the supplied approval set. The caller must ensure that an approval matches the declaration, variant and replacement spelling under review. The examples use a prefiltered approval set. An exception cannot repair a missing or ambiguous binding or a category mismatch.
 
 [Binding cases](../contracts/bindings.json) include shadowed names and a case change. A Fortran adapter may use case-insensitive lookup to resolve a reference. Empty declaration sets yield no findings. Projects that require a nonempty audit must check coverage before accepting the result. The Fortran adapter must preserve declaration spelling for the audit. A C adapter must resolve the active macro configuration before declaring a binding. Generated helpers have their own project review and cannot satisfy missing originals. A matching name does not establish equivalent behavior.
+
+## 4. Fixed-arity calls
+
+Use `check_call_arity(declarations, calls)` before compiling generated callers that pass a fixed number of positional arguments. A missing argument can escape compilation when a caller has an implicit interface. The [command example](../examples/arity.json) uses the same records as the Python API.
+
+Each declaration has a unique `id` and an `arity` giving its parameter count. Each call has its own unique site `id`, a `declaration` ID and an `arity` giving its actual argument count. Several sites may refer to one declaration. IDs are nonempty printable strings. Counts are nonnegative integers, including zero. Booleans are invalid.
+
+The result contains the number of calls `checked` and a list of `mismatches` in call order. Each mismatch identifies the site and declaration and gives the `expected` and `actual` counts. Reject duplicate IDs within either list, unknown targets, empty call lists and malformed records. An invalid record anywhere in a batch invalidates the entire request. See the [contract cases](../contracts/arity.json).
+
+The project adapter resolves declarations in the active language and build configuration. It must handle optional, named or variadic arguments separately. The project also checks coverage of the required procedures. A matching count alone cannot establish argument order, type, calling convention or numerical correctness.

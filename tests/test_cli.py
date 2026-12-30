@@ -39,6 +39,15 @@ class CommandTests(unittest.TestCase):
                 self.run_json("inventory", source)
             self.assertEqual(err.exception.code, 2)
 
+    def test_arity_failure_identifies_the_site(self):
+        request = dict(declarations=[dict(id="apply", arity=12)],
+                       calls=[dict(id="driver:7", declaration="apply", arity=11)])
+        status, result = self.run_json("arity", json.dumps(request))
+        self.assertEqual(status, 1)
+        self.assertEqual(result["mismatches"], [
+            dict(id="driver:7", declaration="apply", expected=12, actual=11)
+        ])
+
     def test_examples(self):
         root = Path(__file__).resolve().parents[1]
         for example in sorted((root / "examples").glob("*.json")):
