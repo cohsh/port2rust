@@ -84,6 +84,16 @@ class SavedRunTests(unittest.TestCase):
         self.assertFalse(result["ready"])
         self.assertEqual(result["groups"]["field"]["status"], "incomparable")
 
+    def test_identical_undefined_results_are_incomparable(self):
+        run = self.base["evidence"]["field"]["verification"]
+        row = run["observed"][0]
+        row.append(dict(undefined="missing result", evidence="source:12", checks={}))
+        for status in ("pass", "fail", "undefined"):
+            row[1] = status
+            result = compare_runs(self.base, self.base)
+            self.assertEqual(result["groups"]["field"]["status"], "incomparable")
+            self.assertFalse(result["ready"])
+
     def test_missing_or_incompatible_records(self):
         candidate = save(self.project)
         del candidate["evidence"]["field"]["verification"]["results"]

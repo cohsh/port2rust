@@ -29,6 +29,23 @@ class EvidenceTests(unittest.TestCase):
     def report(self):
         return assess(self.project, self.records)["groups"]
 
+    def test_reference_boundaries_keep_independent_work_ready(self):
+        case = self.run["observed"][0]
+        case.append(dict(undefined="unwritten radius", evidence="read:19", checks={"safe stop": "pass"}))
+        rows = self.report()
+        self.assertEqual(rows["field"]["comparison"], "incomplete")
+        self.assertEqual(rows["field"]["cases"]["boundaries"][0]["case"], case[0])
+        self.assertEqual(rows["step"]["blocked_by"], ["field"])
+        self.assertTrue(rows["io"]["ready"])
+        self.assertIn("field", pending(self.project, self.records)["review"])
+        case[2]["checks"]["safe stop"] = "fail"
+        self.assertEqual(self.report()["field"]["comparison"], "fail")
+
+    def test_nonprimary_evidence_cannot_make_a_group_ready(self):
+        for kind in ("alternate", "modified"):
+            self.run["reference_kind"] = kind
+            self.assertFalse(self.report()["field"]["ready"])
+
     def test_dependencies(self):
         self.assertTrue(assess(self.project, self.records)["ready"])
         self.run["observed"][0][1] = "fail"

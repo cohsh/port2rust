@@ -33,6 +33,10 @@ When a port reveals a common defect or repeated cost, correct the owner in Port2
 
 For a failing group, [select a reproducer or the union of failed cases](../../docs/workflow.md#focus-a-verification-run). Keep all steps of each selected case and build only the requested targets. Preserve the primary failures and keep optional diagnostics separate. Mark focused evidence explicitly, even if every case failed. Recheck the full affected matrix before acceptance.
 
+When reference builds disagree, isolate provider, compiler and source changes. [Trace the first undefined read](../../docs/workflow.md#undefined-reference-behavior) before assigning a cause. Preserve all defined operations and earlier errors. Check for a safe stop before changing state or truncating a file. Verify the defined prefix and any repaired reference separately.
+
+Use `summarize_cases` to report agreement across all configurations of each reference. Retain raw failures, evidence and the original denominator. Mark changed build conditions as `alternate` and repaired source as `modified`. Neither can replace the primary result. Apply the consumer's release policy to explicitly verified scope. State each remaining limit and never count an undefined result as a match.
+
 [Separate queue wait and execution time](../../docs/performance.md#time-a-correction-cycle) when throughput drops. Batch compatible checks and retain completed observations during long runs. Report which inputs and configurations ran. Commit and publish each independently ready group promptly under the consumer's authorized procedure. Keep unresolved changes out of those commits.
 
 When several groups need the same build, use [batch preparation](../../docs/regeneration.md#prepare-checks-together) with separate run directories. For a Rust-only change, [check original artifacts](../../docs/runs.md) before rebuilding. Keep the current Rust execution and independent comparison. For two saved candidates, use `compare-runs` on complete records. Matching failures remain failures.

@@ -87,46 +87,87 @@ def execution_coverage(required, cases):
                 failed=failed)
 
 
+def _scope(record):
+    kind = text(record.get("reference_kind", "primary"))
+    if kind not in ("primary", "alternate", "modified"):
+        raise ValueError("Unknown reference kind")
+    return kind, flag(record.get("focused", False))
+
+
+def _verdict(kind, focused, complete, failed, boundaries):
+    if not complete or focused or kind != "primary":
+        return "incomplete"
+    if failed:
+        return "fail"
+    return "incomplete" if boundaries else "pass"
+
+
 def _outcomes(required, records):
     """Check one configuration without treating a failed observation as absent."""
-    observed, failed = [], set()
+    observed, failed, boundaries = [], set(), []
     for pair in sequence(records):
-        if len(sequence(pair)) != 2 or pair[1] not in ("pass", "fail"):
-            raise ValueError("Expected a case key and pass or fail")
-        observed.append(text(pair[0]))
-        if pair[1] == "fail":
-            failed.add(pair[0])
-    return case_coverage(required, observed), failed
+        if len(sequence(pair)) not in (2, 3):
+            raise ValueError("Expected a case key, outcome and optional reference boundary")
+        case, outcome = text(pair[0]), text(pair[1])
+        observed.append(case)
+        if len(pair) == 3:
+            detail = fields(pair[2], ("undefined", "evidence", "checks"))
+            checks = identities(detail["checks"])
+            if set(checks.values()) - {"pass", "fail"}:
+                raise ValueError("Expected pass or fail for each independent check")
+            boundaries.append(dict(case=case, outcome=outcome, undefined=text(detail["undefined"]),
+                                   evidence=text(detail["evidence"]), checks=checks))
+            if "fail" in checks.values():
+                failed.add(case)
+        if outcome == "fail":
+            failed.add(case)
+        elif outcome != "pass" and not (outcome == "undefined" and len(pair) == 3):
+            raise ValueError("Expected pass, fail or a documented undefined reference")
+    return case_coverage(required, observed), failed, boundaries
 
 
-def _rerun(record, available, *, interrupted):
+def _matrix(record, *, available=None, interrupted=False):
     def missing(coverage, label):
         if coverage["unexpected"] or coverage["repeated"] or (not interrupted and coverage["missing"]):
             raise ValueError(f"Incomplete {label} records")
         return coverage["missing"]
 
-    fields(record, ("cases", "configurations", "runs"))
+    fields(record, ("cases", "configurations", "runs"), ("reference_kind", "focused"))
+    kind, focused = _scope(record)
     cases = names(record["cases"])
-    if not cases or not set(cases).issubset(available):
+    if not cases or (available is not None and not set(cases).issubset(available)):
         raise ValueError("Expected known previous cases")
     if interrupted and set(cases) != set(available):
         raise ValueError("Expected the full case registry for recovery")
     configurations = [_execution_id(key) for key in sequence(record["configurations"])]
     if not configurations or len(set(configurations)) != len(configurations):
         raise ValueError("Expected distinct configurations")
-    seen, failed = [], set()
+    seen, failed, absent, boundaries = [], set(), set(), []
     for run in sequence(record["runs"]):
         if len(sequence(run)) != 2:
             raise ValueError("Expected a configuration and its observations")
-        seen.append(_execution_id(run[0]))
-        coverage, failures = _outcomes(cases, run[1])
+        configuration = _execution_id(run[0])
+        seen.append(configuration)
+        coverage, failures, details = _outcomes(cases, run[1])
         failed.update(failures)
-        failed.update(missing(coverage, "case"))
+        absent.update(missing(coverage, "case"))
+        boundaries.extend(dict(configuration=configuration, **item) for item in details)
     if missing(case_coverage(configurations, seen), "configuration"):
-        failed.update(cases)
-    if not failed:
-        raise ValueError("No missing or failed cases to retry")
-    return failed
+        absent.update(cases)
+    undefined = {item["case"] for item in boundaries}
+    unresolved = failed | absent | undefined
+    return dict(reference_kind=kind, focused=focused, total=len(cases),
+                matched=[k for k in cases if k not in unresolved],
+                unresolved=[k for k in cases if k in unresolved],
+                failed=[k for k in cases if k in failed],
+                undefined=[k for k in cases if k in undefined], boundaries=boundaries,
+                passed=_verdict(kind, focused, not absent, failed, boundaries) == "pass")
+
+
+def summarize_cases(cases, configurations, runs, *, reference_kind="primary", focused=False):
+    """Report one complete matrix. Undefined reads and failures can overlap."""
+    return _matrix(dict(cases=cases, configurations=configurations, runs=runs,
+                        reference_kind=reference_kind, focused=focused))
 
 
 def _select(available, wanted):
@@ -148,8 +189,11 @@ def select_cases(required, *, only=None, retry=None, interrupted=None):
     if only is not None:
         wanted = set(names(only))
     else:
-        wanted = _rerun(retry if interrupted is None else interrupted, available,
-                        interrupted=interrupted is not None)
+        summary = _matrix(retry if interrupted is None else interrupted, available=available,
+                          interrupted=interrupted is not None)
+        wanted = set(summary["unresolved"])
+        if not wanted:
+            raise ValueError("No missing, failed or undefined cases to retry")
     return dict(cases=_select(available, wanted), focused=True)
 
 
@@ -159,14 +203,15 @@ def select_targets(available, requests):
 
 
 def _comparison(group):
-    coverage, failed = _outcomes(names(group["required"]), group["observed"])
-    focused = flag(group.get("focused", False))
+    coverage, failed, boundaries = _outcomes(names(group["required"]), group["observed"])
+    kind, focused = _scope(group)
     complete = coverage.pop("complete")
     cases = {key: sorted(values) for key, values in coverage.items()}
     cases["failed"] = sorted(failed)
-    if not flag(group["current_run"]) or focused or not complete:
-        return "incomplete", cases
-    return ("fail" if failed else "pass"), cases
+    if boundaries:
+        cases["boundaries"] = boundaries
+    current = flag(group["current_run"])
+    return _verdict(kind, focused, current and complete, failed, boundaries), cases
 
 
 def _reproduced(status):
@@ -188,7 +233,7 @@ def _evaluate(group, *, clean):
             "current_run",
             "declarations",
         ),
-        ("focused",),
+        ("focused", "reference_kind"),
     )
     if group["declarations"] not in ("pass", "fail", "incomplete"):
         raise ValueError("Unknown declaration status")

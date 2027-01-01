@@ -34,7 +34,7 @@ def _records(saved):
         verification = evidence.get(name, {}).get("verification", {})
         if ("reference" not in group or "results" not in verification
                 or not _reproduced(row["reproduction"]) or row["declarations"] != "pass"
-                or row["comparison"] == "incomplete"):
+                or row["comparison"] == "incomplete" or row["cases"].get("boundaries")):
             records[name] = None
             continue
         conditions = group["keys"]["reference_observation"], group["configuration"], group["policy"]

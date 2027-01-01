@@ -47,8 +47,8 @@ assert select_targets(["read", "solve", "convert"], requests) == ["read", "conve
 
 The adapter verifies the program and revision of the previous report and extracts only the primary comparisons. Supply the expected configurations and input names from the recorded plan independently of the observed rows. A previous focused attempt may cover a subset of the current registry. The previous report supplies names only. Run the selected inputs on both sides and retain the old failure record separately.
 
-* `required`, `only` and `retry.cases` are nonempty arrays of unique, printable, nonblank case names. A request for both selectors, an unknown name or a retry with no failures raises `ValueError`. The CLI reports invalid requests with exit code 2.
-* Each run pairs one configuration ID with an array of case and verdict pairs. Use string IDs in JSON. Python also accepts integer and tuple configuration IDs as in [execution coverage](contracts.md#execution-coverage). Every planned configuration must occur once and report every planned input once, with either `pass` or `fail`. A failure in any configuration selects that input once in current registry order.
+* `required`, `only` and `retry.cases` are nonempty arrays of unique, printable, nonblank case names. Conflicting selectors, an unknown name or a retry with no unresolved cases raise `ValueError`. The CLI reports invalid requests with exit code 2.
+* Each run pairs one configuration ID with an array of observations. Use string IDs in JSON. Python also accepts integer and tuple configuration IDs as in [execution coverage](contracts.md#execution-coverage). Every planned configuration must occur once and report every planned input once. A failure or a [documented undefined reference](#undefined-reference-behavior) in any configuration selects that input once in current registry order.
 * `select_targets(available, requests)` takes an ordered list of unique target names and an iterable of requests. It rejects empty or unknown selections. Compile the returned targets once per compatible build configuration. Execute every original step, including repeated calls to the same program.
 * Explicit selection always sets `focused`, even when every case is selected. Copy it to the group for `evaluate` or the verification record for `assess`. A focused comparison remains incomplete and cannot establish readiness or certify a saved run. Keep diagnostics separate from the full attempt. The CLI's successful selection only means a plan was produced.
 
@@ -84,11 +84,41 @@ assert select_cases(required, interrupted=record) == {
 
 Supply exactly one of `only`, `retry` and `interrupted` for a focused selection. The interrupted record requires the full registry and a nonempty list of expected configurations. Missing observations and failures in any configuration select the case. A missing configuration selects every case. Duplicate or unexpected records are errors. The ordinary `retry` selector still requires complete observations. Neither selector grants verification credit. Use the complete matrix and the original acceptance rules to certify a group.
 
+## Undefined reference behavior
+
+An optimizer-dependent difference can come from a reduction order, a compiler transformation or a program error. Preserve the original failures. Check the same input bytes and record the first differing call, branch or iteration. Trace the value back to the last defined write on that path. Require source evidence before classifying a read as undefined. A changing number, a nonfinite value or two disagreeing builds alone cannot establish the cause.
+
+1. Preserve the primary reference, build flags, providers, inputs, outputs and tolerances. Vary one condition at a time where possible. A change in optimization or provider on unchanged source is an `alternate` comparison. A source repair, including assigning a missing result, requires a `modified` reference and a record of the patch. Keep historical tables separate from fresh calculations.
+2. Compare all defined outputs up to the first invalid read. Test the affected operation independently with fully defined inputs. For a lossy format conversion, check the intermediate file and a direct conversion from the original data. For an undefined response, verify the ground state separately. Keep the original input in the full matrix.
+3. In Rust, track whether storage has a value. Check it in the original access order. Report an earlier defined error before a later undefined read. Reject missing data before irreversible actions such as truncating an output file. Test the exit, diagnostic, absence of a new output and preservation of existing data. Never synthesize missing values from zeros, a previous result or one compiler's memory contents.
+
+### Record a comparison
+
+Ordinary observations remain `[case, "pass"]` or `[case, "fail"]`. Append a third field when the reference reads undefined storage. Keep the raw outcome even when the two values happened to compare equal. If no meaningful comparison could be made at that boundary, use `"undefined"` with the evidence record. An absent run remains missing.
+
+```json
+["write", "undefined", {
+  "undefined": "export reads an unassigned coefficient",
+  "evidence": "writer-revision-2:51",
+  "checks": {"defined_prefix": "pass", "preserves_existing_file": "pass"}
+}]
+```
+
+All three detail fields are required. Use a nonempty description and a stable reference to evidence verified by the adapter. The library validates the record structure. It cannot infer definedness from the output bytes. The `checks` object maps independent checks to `pass` or `fail`. An empty object records no checks. A failed check counts as a failure. Passing checks establish only the stated properties.
+
+Run `python3 -m port2rust summarize-cases examples/summarize-cases.json` or call `summarize_cases(**record)` on the same [matrix](../examples/summarize-cases.json) used for retries. Supply the planned `cases` and `configurations` independently of `runs`. Missing, duplicate or unexpected observations or configurations are invalid. Keep separate records for each `reference_kind` (`primary` by default, `alternate` or `modified`). Mark a selected run with `focused: true`.
+
+The example matches one of three cases. `matched` requires agreement in every configuration of that record. `failed` and `undefined` can overlap. Their union `unresolved` counts each case once. `boundaries` retains the configuration, raw outcome, evidence and independent checks. Only a complete, unfocused primary matrix with no unresolved cases can set `passed` and return exit code 0. The example exits with code 1.
+
+Carry the observations, `focused` and `reference_kind` into `evaluate` or the corresponding verification record in `assess`. A documented undefined read blocks eligibility even if the raw comparison passed. A failed check remains a failure in a current primary run. Saved comparisons involving these boundaries are incomparable.
+
+Independent groups remain available for review and integration. Follow the consumer's release policy. If the project permits a limited release, report the primary results, additional comparisons, denominators and remaining restrictions separately. Keep the affected group incomplete.
+
 ## Evaluate independent claims
 
 An observation key binds raw outputs to the input set, relevant source and target contents, dependency revisions, observer, build flags and configuration. A verdict key additionally binds the observation to the comparison policy and tool revision. Reuse an observation only when all of its inputs still match. A change in presentation alone does not invalidate a calculation. Keep failed observations and diagnostics distinguishable from accepted runs.
 
-The project supplies the required comparison keys and the observed results for one run. Each key is unique in the plan. Compare **multiplicities** before accepting results. Reject an empty plan, missing, unexpected or repeated observations, failed checks and observations without the required outputs. Keep undefined reference behavior and optional diagnostics outside the required set. They cannot satisfy a missing defined case. An explicit retry creates a new observation for a new attempt, never a second vote for the same key.
+The project supplies the required comparison keys and the observed results for one run. Each key is unique in the plan. Compare **multiplicities** before accepting results. Reject an empty plan, missing, unexpected or repeated observations, failed checks and observations without the required outputs. Keep planned cases in the denominator if a reference defect is discovered. Optional diagnostics cannot satisfy a missing defined case. An explicit retry creates a new observation for a new attempt, never a second vote for the same key.
 
 Pass one group to `port2rust.evaluate(group)`. [Workflow examples](../contracts/workflow.json) model a single output group and one selected run. Apply each case's `replace` fields to a fresh shallow copy of `base`. Each replacement value replaces the entire previous field. The ordered `requests` and `completed` lists must agree. Compare output path sets before comparing content identities. `current_run` represents a previously checked run identity. Each observed pair contains a required key and an outcome. The samples use three fields.
 

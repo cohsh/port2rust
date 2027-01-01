@@ -33,6 +33,7 @@ Each command accepts a JSON file or reads standard input when the file is omitte
 | `assess` | [Recorded verification](examples/assess.json) | [Check evidence](docs/planning.md#assess-recorded-work) against the current plan and its prerequisites. |
 | `pending` | [Same records](examples/assess.json) | [List independent work](docs/planning.md#find-the-next-independent-tasks), blocked groups and failures awaiting review. |
 | `select-cases` | [Two configurations](examples/select-cases.json) | [Choose inputs](docs/workflow.md#focus-a-verification-run) by name or rerun the union of failures across configurations. |
+| `summarize-cases` | [An uninitialized radius](examples/summarize-cases.json) | [Count agreement](docs/workflow.md#undefined-reference-behavior) across all configurations. The example retains a failed comparison and exits with code 1. |
 | `inventory` | [Two original files](examples/inventory.json) | One verified file out of two accounts for 80 of 100 original lines, even though it maps to two Rust files. |
 | `bindings` | [One resolved declaration](examples/bindings.json) | Compare spelling and category by declaration ID. An approved spelling exception stays visible. |
 | `arity` | [Two resolved calls](examples/arity.json) | Check the [number of positional arguments](docs/contracts.md#4-fixed-arity-calls) before building a caller. |
@@ -63,6 +64,8 @@ assert result.error == 2.0**-52
 Construct the rule once and reuse it across a stream of values. The JSON interface uses 16 lowercase hexadecimal digits for each binary64 word, including tolerances. The Python interface accepts integer words for the operands and numeric tolerances for the rule.
 
 Use [`execution_coverage`](docs/contracts.md#execution-coverage) to find which lines, branches or functions still need a passing comparison. The report keeps failed cases visible even when another run reaches the same items.
+
+When the original reads an uninitialized value, record the first invalid read, the source evidence and any independent safety checks. [Summarize the full input set](docs/workflow.md#undefined-reference-behavior) before reporting agreement. An accidental match, a safe stop or a successful run against a repaired reference cannot verify the original result.
 
 The [API contracts](docs/contracts.md) explain why two mathematically equivalent expressions can give opposite verdicts near a rounding boundary. The [workflow guide](docs/workflow.md) covers generated and handwritten code, incomplete case matrices and reuse of evidence.
 

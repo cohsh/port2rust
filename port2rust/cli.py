@@ -8,7 +8,7 @@ import re
 import sys
 
 from . import (Rule, assess, check_bindings, check_call_arity, compare_f64, compare_runs,
-               evaluate, pending, plan, select_cases, summarize)
+               evaluate, pending, plan, select_cases, summarize, summarize_cases)
 from ._validation import fields, text
 from .comparison import decode_f64, encode_f64
 
@@ -62,6 +62,10 @@ def dispatch(command, data):
         return result, result["ready"]
     if command == "plan":
         return plan(**fields(data, ("project",), ("changed",))), True
+    if command == "summarize-cases":
+        result = summarize_cases(**fields(data, ("cases", "configurations", "runs"),
+                                          ("reference_kind", "focused")))
+        return result, result["passed"]
     if command == "select-cases":
         fields(data, ("required",), ("only", "retry", "interrupted"))
         if any(value is None for value in data.values()):
@@ -76,7 +80,7 @@ def dispatch(command, data):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="port2rust", description=__doc__)
     parser.add_argument("command", choices=("arity", "assess", "compare", "compare-runs", "inventory",
-                                            "bindings", "pending", "plan", "select-cases", "workflow"))
+                                            "bindings", "pending", "plan", "select-cases", "summarize-cases", "workflow"))
     parser.add_argument("request", nargs="?", default="-", help="JSON file, or - for standard input")
     options = parser.parse_args(argv)
     try:

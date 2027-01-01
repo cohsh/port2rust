@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import unittest
 
-from port2rust import evaluate, select_cases, select_targets
+from port2rust import evaluate, select_cases, select_targets, summarize_cases
 
 
 class SelectionTests(unittest.TestCase):
@@ -13,6 +13,53 @@ class SelectionTests(unittest.TestCase):
         self.example = json.loads((root / "examples/select-cases.json").read_bytes())
         self.required = self.example["required"]
         self.retry = self.example["retry"]
+
+    def test_case_summary_keeps_the_denominator_and_each_raw_outcome(self):
+        root = Path(__file__).resolve().parents[1]
+        record = json.loads((root / "examples/summarize-cases.json").read_bytes())
+        result = summarize_cases(**record)
+        self.assertFalse(result["passed"])
+        self.assertEqual(result["total"], 3)
+        self.assertEqual(result["matched"], ["regular"])
+        self.assertEqual(result["undefined"], ["missing-radius"])
+        self.assertEqual(result["failed"], ["missing-radius", "iteration"])
+        self.assertEqual(result["unresolved"], result["failed"])
+        self.assertEqual([(item["configuration"], item["outcome"]) for item in result["boundaries"]],
+                         [("scalar", "pass"), ("optimized", "fail")])
+        self.assertEqual(select_cases(record["cases"], retry=record)["cases"], result["unresolved"])
+
+    def test_a_safe_stop_never_confirms_an_undefined_value(self):
+        detail = dict(undefined="unset output", evidence="producer:4", checks={"safe stop": "pass"})
+        key = ("debug", "first")
+        for outcome in ("pass", "undefined", "fail"):
+            record = dict(cases=["a"], configurations=[key], runs=[(key, [("a", outcome, detail)])])
+            summary = summarize_cases(**record)
+            self.assertFalse(summary["passed"])
+            self.assertEqual(summary["matched"], [])
+            self.assertEqual(summary["failed"], ["a"] if outcome == "fail" else [])
+            self.assertEqual(select_cases(["a"], interrupted=record)["cases"], ["a"])
+        detail["checks"]["safe stop"] = "fail"
+        summary = summarize_cases(["a"], [key], [(key, [("a", "pass", detail)])])
+        self.assertEqual(summary["failed"], ["a"])
+
+    def test_only_a_complete_primary_matrix_can_pass(self):
+        record = dict(cases=["a"], configurations=["one"], runs=[["one", [["a", "pass"]]]])
+        self.assertTrue(summarize_cases(**record)["passed"])
+        for scope in (dict(reference_kind="alternate"), dict(reference_kind="modified"), dict(focused=True)):
+            result = summarize_cases(**record, **scope)
+            self.assertEqual(result["matched"], ["a"])
+            self.assertFalse(result["passed"])
+        for change in (dict(runs=[]), dict(runs=record["runs"] * 2), dict(focused=0), dict(reference_kind="")):
+            with self.assertRaises(ValueError):
+                summarize_cases(**(record | change))
+
+    def test_undefined_requires_an_explicit_boundary_and_evidence(self):
+        detail = dict(undefined="unset output", evidence="writer:8", checks={})
+        for extra in ([], [None], [{}], [dict(detail, evidence=" ")], [dict(detail, undefined="")],
+                      [dict(detail, checks={"safe stop": True})], [dict(detail, checks={"read": "skip"})],
+                      [dict(detail, waive=True)], [detail, detail]):
+            with self.subTest(extra=extra), self.assertRaises(ValueError):
+                summarize_cases(["a"], [1], [(1, [("a", "undefined", *extra)])])
 
     def test_names_follow_the_registry(self):
         self.assertEqual(select_cases(self.required), dict(cases=self.required, focused=False))

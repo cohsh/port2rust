@@ -68,6 +68,6 @@ class CommandTests(unittest.TestCase):
                     cwd=root,
                     capture_output=True,
                     text=True,
-                    check=True,
                 )
+                self.assertEqual(result.returncode, int(command == "summarize-cases"), result.stderr)
                 self.assertTrue(json.loads(result.stdout))

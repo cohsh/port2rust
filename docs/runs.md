@@ -13,6 +13,8 @@ The plan adds `reference_build` and `reference_observation` to the group keys. T
 
 The project records the build key as `build` and the actual executable digest as `binary`. To retain observations, also record the observation key as `observation` and a map of required case IDs to content identities as `outputs`. Each identity covers the complete original artifacts for that case. Retain observations only after confirming normal exit, complete input and output records and any project-specific requirements. A failed Rust comparison can still have a valid original.
 
+For [undefined reference behavior](workflow.md#undefined-reference-behavior), retain the raw output as evidence of the issue. Omit the observation receipt for the affected group. A digest only identifies bytes. It cannot make an undefined result a valid numerical reference. Saved runs with an annotated boundary, a focused selection or a nonprimary reference are `incomparable`.
+
 Inside the verification adapter, recheck the files and pass their newly computed identities to the shared decision.
 
 ```python

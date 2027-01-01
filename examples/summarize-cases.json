@@ -1,0 +1,24 @@
+{
+  "cases": ["regular", "missing-radius", "iteration"],
+  "configurations": ["scalar", "optimized"],
+  "runs": [
+    ["scalar", [
+      ["regular", "pass"],
+      ["missing-radius", "pass", {
+        "undefined": "mix reads radius[0] before its first assignment",
+        "evidence": "reader-revision-1:42",
+        "checks": {"defined_prefix": "pass", "safe_stop": "pass"}
+      }],
+      ["iteration", "pass"]
+    ]],
+    ["optimized", [
+      ["iteration", "fail"],
+      ["regular", "pass"],
+      ["missing-radius", "fail", {
+        "undefined": "mix reads radius[0] before its first assignment",
+        "evidence": "reader-revision-1:42",
+        "checks": {"defined_prefix": "pass", "safe_stop": "pass"}
+      }]
+    ]]
+  ]
+}
