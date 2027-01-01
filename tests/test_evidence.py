@@ -54,6 +54,14 @@ class EvidenceTests(unittest.TestCase):
                 self.assertEqual(row["comparison"], "pass")
                 self.assertFalse(row["eligible"])
 
+    def test_focused_attempt_keeps_independent_groups_ready(self):
+        self.run["focused"] = True
+        rows = self.report()
+        self.assertFalse(rows["field"]["eligible"])
+        self.assertEqual(rows["step"]["blocked_by"], ["field"])
+        self.assertTrue(rows["io"]["ready"])
+        self.assertFalse(pending(self.project, self.records)["ready"])
+
     def test_observations_and_declarations(self):
         self.run["declarations"] = "fail"
         self.assertFalse(self.report()["field"]["eligible"])

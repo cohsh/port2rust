@@ -1,0 +1,11 @@
+{
+  "required": ["empty", "single", "batch"],
+  "retry": {
+    "cases": ["empty", "single", "batch"],
+    "configurations": ["first", "second"],
+    "runs": [
+      ["first", [["batch", "fail"], ["single", "pass"], ["empty", "pass"]]],
+      ["second", [["empty", "fail"], ["single", "pass"], ["batch", "fail"]]]
+    ]
+  }
+}

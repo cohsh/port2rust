@@ -19,7 +19,7 @@ When a port reveals a common defect or repeated cost, correct the owner in Port2
 2. Search by operation, state read or updated, units and data layout across the allowed sources. Resolve ambiguous matches using declarations and callers. Reuse the implementation that owns the operation. Keep independent reference calculations separate. Trace includes, macros, module imports, indirect calls, shared storage, initialization and restart paths.
 3. Build the [plan](../../docs/planning.md) from confirmed edges and the existing map. Set the required input, observable, comparison policy and build pairs in advance. Run `python3 -m port2rust plan plan.json`. Update the revision in `project.rules` for each changed rule. The IDs in `changed.rules` only select work. Use `changed.paths` to select all input and output owners of mixed source paths. Use the typed selectors for a specific role. Include all changes. Request the full graph if coverage of the change is uncertain.
 4. Use `python3 -m port2rust pending assessment.json` with the full project and recorded evidence. Start with unblocked groups. Preserve failed attempts for investigation. If the project supplies a trusted adapter, [resume the workflow](../../docs/regeneration.md#resume-a-complete-workflow) with `advance`. Choose concurrent workers only for isolated callbacks. Avoid scheduling the same work in the native runner and Port2Rust.
-5. Assign each output group to one owner. Work independently within a wave where the project allows it. Give one integrator responsibility for shared registrations and the inventory. Resolve a missing edge or ownership conflict before scheduling the affected work.
+5. Assign each output group to one owner. Separate independently testable changes before editing so an unresolved case cannot hold up an unrelated commit. Keep shared prerequisites together and integrate them first. Work independently within a wave where the project allows it. Give one integrator responsibility for shared registrations and the inventory. Resolve a missing edge or ownership conflict before scheduling the affected work.
 
 ## Implement at the source of the change
 
@@ -30,6 +30,10 @@ When a port reveals a common defect or repeated cost, correct the owner in Port2
 - For both, resolve function, argument and local declaration IDs per scope and variant. Run `bindings` on that mapping. Inspect exceptions and missing coverage. Check indexing, operation order, precision, control flow and rounding separately.
 
 ## Qualify, update and resume
+
+For a failing group, [select a reproducer or the union of failed cases](../../docs/workflow.md#focus-a-verification-run). Keep all steps of each selected case and build only the requested targets. Preserve the primary failures and keep optional diagnostics separate. Mark focused evidence explicitly, even if every case failed. Recheck the full affected matrix before acceptance.
+
+[Separate queue wait and execution time](../../docs/performance.md#time-a-correction-cycle) when throughput drops. Batch compatible checks and retain completed observations during long runs. Report which inputs and configurations ran. Commit and publish each independently ready group promptly under the consumer's authorized procedure. Keep unresolved changes out of those commits.
 
 When several groups need the same build, use [batch preparation](../../docs/regeneration.md#prepare-checks-together) with separate run directories. For a Rust-only change, [check original artifacts](../../docs/runs.md) before rebuilding. Keep the current Rust execution and independent comparison. For two saved candidates, use `compare-runs` on complete records. Matching failures remain failures.
 

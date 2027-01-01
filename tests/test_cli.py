@@ -48,6 +48,11 @@ class CommandTests(unittest.TestCase):
             dict(id="driver:7", declaration="apply", expected=12, actual=11)
         ])
 
+    def test_null_selector_does_not_request_a_full_run(self):
+        with patch("sys.stderr", io.StringIO()), self.assertRaises(SystemExit) as err:
+            self.run_json("select-cases", '{"required":["single"],"only":null}')
+        self.assertEqual(err.exception.code, 2)
+
     def test_examples(self):
         root = Path(__file__).resolve().parents[1]
         for example in sorted((root / "examples").glob("*.json")):

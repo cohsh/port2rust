@@ -28,6 +28,30 @@ For example, preprocessing a source twice can produce two intermediate files tha
 
 Handwritten files declare their owner and original bindings directly. A signature proposal from a language inspector is insufficient to classify a body as generated or implemented. Mixed groups must declare ownership per output. Never overwrite handwritten code during regeneration.
 
+## Focus a verification run
+
+Keep the original case registry for acceptance. Use `select_cases(required, only=["single"])` to isolate the first difference, or pass a checked previous attempt as `retry`. Omit both selectors for normal execution. The [command example](../examples/select-cases.json) runs with `python3 -m port2rust select-cases examples/select-cases.json`.
+
+```python
+import json
+from pathlib import Path
+from port2rust import select_cases, select_targets
+
+request = json.loads(Path("examples/select-cases.json").read_bytes())
+selection = select_cases(**request)
+assert selection == {"cases": ["empty", "batch"], "focused": True}
+steps = {"empty": ["read"], "single": ["solve"], "batch": ["read", "convert", "read"]}
+requests = (target for case in selection["cases"] for target in steps[case])
+assert select_targets(["read", "solve", "convert"], requests) == ["read", "convert"]
+```
+
+The adapter verifies the program and revision of the previous report and extracts only the primary comparisons. Supply the expected configurations and input names from the recorded plan independently of the observed rows. A previous focused attempt may cover a subset of the current registry. The previous report supplies names only. Run the selected inputs on both sides and retain the old failure record separately.
+
+* `required`, `only` and `retry.cases` are nonempty arrays of unique, printable, nonblank case names. A request for both selectors, an unknown name or a retry with no failures raises `ValueError`. The CLI reports invalid requests with exit code 2.
+* Each run pairs one configuration ID with an array of case and verdict pairs. Use string IDs in JSON. Python also accepts integer and tuple configuration IDs as in [execution coverage](contracts.md#execution-coverage). Every planned configuration must occur once and report every planned input once, with either `pass` or `fail`. A failure in any configuration selects that input once in current registry order.
+* `select_targets(available, requests)` takes an ordered list of unique target names and an iterable of requests. It rejects empty or unknown selections. Compile the returned targets once per compatible build configuration. Execute every original step, including repeated calls to the same program.
+* Explicit selection always sets `focused`, even when every case is selected. Copy it to the group for `evaluate` or the verification record for `assess`. A focused comparison remains incomplete and cannot establish readiness or certify a saved run. Keep diagnostics separate from the full attempt. The CLI's successful selection only means a plan was produced.
+
 ## Evaluate independent claims
 
 An observation key binds raw outputs to the input set, relevant source and target contents, dependency revisions, observer, build flags and configuration. A verdict key additionally binds the observation to the comparison policy and tool revision. Reuse an observation only when all of its inputs still match. A change in presentation alone does not invalidate a calculation. Keep failed observations and diagnostics distinguishable from accepted runs.

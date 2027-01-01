@@ -43,6 +43,8 @@ Keys use SHA-256 over versioned, sorted-key JSON with explicit stage names. Deri
 
 ## Assess recorded work
 
+Keep each group's full `required` list when [selecting inputs for diagnosis](workflow.md#focus-a-verification-run). A verification record may carry the boolean `focused` flag. It defaults to false. A focused record cannot make a group ready. Inspect each group's `ready` value to distinguish an independent passing group from one blocked by a prerequisite.
+
 Use `assess(project, evidence)` or `python3 -m port2rust assess examples/assess.json`. Supply the full project even after a partial rerun. The [example](../examples/assess.json) contains a synthetic handwritten group and a current result. Change its policy identity to see the verdict expire.
 
 `evidence` maps group IDs to records. Omitted groups or missing stages remain incomplete. Supply only one attempt per stage. Each attempt must come from a verified project record. Never attach fresh keys to old outcomes.

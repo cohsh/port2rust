@@ -77,6 +77,13 @@ class SavedRunTests(unittest.TestCase):
         self.assertEqual(same["groups"]["field"]["status"], "unchanged_failure")
         self.assertFalse(same["ready"])
 
+    def test_focused_records_cannot_certify_identical_results(self):
+        current = save(self.project)
+        current["evidence"]["field"]["verification"]["focused"] = True
+        result = compare_runs(self.base, current)
+        self.assertFalse(result["ready"])
+        self.assertEqual(result["groups"]["field"]["status"], "incomparable")
+
     def test_missing_or_incompatible_records(self):
         candidate = save(self.project)
         del candidate["evidence"]["field"]["verification"]["results"]

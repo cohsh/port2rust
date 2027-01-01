@@ -87,20 +87,71 @@ def execution_coverage(required, cases):
                 failed=failed)
 
 
-def _comparison(group):
-    required = names(group["required"])
+def _outcomes(required, records):
+    """Check one configuration without treating a failed observation as absent."""
     observed, failed = [], set()
-    for pair in sequence(group["observed"]):
+    for pair in sequence(records):
         if len(sequence(pair)) != 2 or pair[1] not in ("pass", "fail"):
             raise ValueError("Expected a case key and pass or fail")
         observed.append(text(pair[0]))
         if pair[1] == "fail":
             failed.add(pair[0])
-    coverage = case_coverage(required, observed)
+    return case_coverage(required, observed), failed
+
+
+def _failed_cases(retry, available):
+    fields(retry, ("cases", "configurations", "runs"))
+    cases = names(retry["cases"])
+    if not set(cases).issubset(available):
+        raise ValueError("Unknown previous case")
+    configurations = [_execution_id(key) for key in sequence(retry["configurations"])]
+    seen, failed = [], set()
+    for run in sequence(retry["runs"]):
+        if len(sequence(run)) != 2:
+            raise ValueError("Expected a configuration and its observations")
+        seen.append(_execution_id(run[0]))
+        coverage, failures = _outcomes(cases, run[1])
+        if not coverage["complete"]:
+            raise ValueError("Incomplete case records")
+        failed.update(failures)
+    if not case_coverage(configurations, seen)["complete"]:
+        raise ValueError("Incomplete configuration records")
+    if not failed:
+        raise ValueError("No failed cases to retry")
+    return failed
+
+
+def _select(available, wanted):
+    if not wanted or not wanted.issubset(available):
+        raise ValueError("Empty or unknown selection")
+    return [key for key in available if key in wanted]
+
+
+def select_cases(required, *, only=None, retry=None):
+    """Plan fresh executions in registry order. A focused run cannot certify a group."""
+    available = names(required)
+    if not available:
+        raise ValueError("Empty case registry")
+    if only is None and retry is None:
+        return dict(cases=available, focused=False)
+    if only is not None and retry is not None:
+        raise ValueError("Choose either named cases or a retry")
+    wanted = set(names(only)) if only is not None else _failed_cases(retry, available)
+    return dict(cases=_select(available, wanted), focused=True)
+
+
+def select_targets(available, requests):
+    """Build shared targets once in registry order. Callers retain every execution step."""
+    return _select(names(available), {text(key) for key in _records(requests)})
+
+
+def _comparison(group):
+    coverage, failed = _outcomes(names(group["required"]), group["observed"])
+    focused = flag(group.get("focused", False))
     complete = coverage.pop("complete")
     cases = {key: sorted(values) for key, values in coverage.items()}
     cases["failed"] = sorted(failed)
-    if not flag(group["current_run"]) or not complete:
+    if not flag(group["current_run"]) or focused or not complete:
         return "incomplete", cases
     return ("fail" if failed else "pass"), cases
 
@@ -124,6 +175,7 @@ def _evaluate(group, *, clean):
             "current_run",
             "declarations",
         ),
+        ("focused",),
     )
     if group["declarations"] not in ("pass", "fail", "incomplete"):
         raise ValueError("Unknown declaration status")

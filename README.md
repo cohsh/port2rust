@@ -9,6 +9,7 @@ Port2Rust operates on project records. Its [regeneration API](docs/regeneration.
 ```sh
 python3 -m port2rust compare examples/compare.json
 python3 -m port2rust plan examples/plan.json
+python3 -m port2rust select-cases examples/select-cases.json
 python3 -m port2rust assess examples/assess.json
 python3 -m port2rust inventory examples/inventory.json
 python3 -m port2rust bindings examples/bindings.json
@@ -31,12 +32,17 @@ Each command accepts a JSON file or reads standard input when the file is omitte
 | `plan` | [Rule change](examples/plan.json) | [Schedule](docs/planning.md) the affected output groups and compute evidence keys. |
 | `assess` | [Recorded verification](examples/assess.json) | [Check evidence](docs/planning.md#assess-recorded-work) against the current plan and its prerequisites. |
 | `pending` | [Same records](examples/assess.json) | [List independent work](docs/planning.md#find-the-next-independent-tasks), blocked groups and failures awaiting review. |
+| `select-cases` | [Two configurations](examples/select-cases.json) | [Choose inputs](docs/workflow.md#focus-a-verification-run) by name or rerun the union of failures across configurations. |
 | `inventory` | [Two original files](examples/inventory.json) | One verified file out of two accounts for 80 of 100 original lines, even though it maps to two Rust files. |
 | `bindings` | [One resolved declaration](examples/bindings.json) | Compare spelling and category by declaration ID. An approved spelling exception stays visible. |
 | `arity` | [Two resolved calls](examples/arity.json) | Check the [number of positional arguments](docs/contracts.md#4-fixed-arity-calls) before building a caller. |
 | `workflow` | [One handwritten group](examples/workflow.json) | Check regeneration where applicable and require an exact match between the planned and observed cases. |
 
 ## Resume a port
+
+Keep independently testable changes in separate output groups. Use `assess` to identify groups whose prerequisites and own checks passed. A failure in one group leaves independent groups available for integration under the project's release rules.
+
+For a correction, [select a small set of inputs](docs/workflow.md#focus-a-verification-run) and build only their targets. A focused report cannot certify a full group. [Measure queue wait separately](docs/performance.md#time-a-correction-cycle) from the work inside an allocation.
 
 Run `python3 -m port2rust pending assessment.json` on the current project and recorded evidence. It lists work that can start now and explains why other groups are blocked. Use `changed.paths` in the [plan](docs/planning.md) to find all owners of a mixed list of input and output paths, including those that occur in both roles. The [incremental driver](docs/regeneration.md#resume-a-complete-workflow) runs only missing or outdated stages through a trusted adapter. Independent requests and verification groups can use a shared worker pool.
 

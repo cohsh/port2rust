@@ -2,6 +2,14 @@
 
 Use the elapsed time to obtain the same checked results. Count actual frontend requests, connector invocations and verification runs as well as accepted groups. A shorter run with missing cases, different output identities or relaxed tolerances is a regression.
 
+## Time a correction cycle
+
+Record submission, start and finish times separately. Report queue wait, compilation, reference execution, Rust execution and comparison time when those measurements are available. Overlapping tasks contribute to elapsed time only once. Use [the incremental driver's timings](regeneration.md) for orchestration stages and the project's scheduler records for time outside the job.
+
+Compare the time to reproduce a discrepancy with a named input, then to recheck all previous failures, and finally to finish the required matrix. State the inputs and configurations for each measurement. A few long cases can dominate a retry even when most inputs are skipped. A smaller diagnostic run says nothing about the speed of a full verification.
+
+Batch compatible work in one allocation when the wait dominates. Reuse checked builds and save independent case results as they finish. If one long case exceeds the available window, keep the completed observations and identify missing cases explicitly. Check their identities and coverage before reuse. Do not count an interrupted run as complete.
+
 ## Reproduce the comparison
 
 The [benchmark](../benchmarks/pipeline.py) needs Python 3.10 or later, GCC, GNU Fortran and rustc. It builds small programs under the process temporary directory. Use a private build area with execution enabled. Use only a trusted baseline because the benchmark imports its Python package.

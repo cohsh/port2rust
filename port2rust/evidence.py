@@ -29,7 +29,7 @@ def _assess(item, evidence):
     current = False
     if "verification" in evidence:
         run = fields(evidence["verification"], ("observation", "verdict", "observed", "declarations"),
-                     ("results",))
+                     ("results", "focused"))
         if "results" in run:
             identities(run["results"])
         outdated = [key for key in ("observation", "verdict") if text(run[key]) != keys[key]]
@@ -48,6 +48,7 @@ def _assess(item, evidence):
             required=item["required"],
             observed=observed,
             current_run=current,
+            focused=run.get("focused", False),
             declarations=declarations,
         ),
         clean=clean,

@@ -7,7 +7,8 @@ from pathlib import Path
 import re
 import sys
 
-from . import Rule, assess, check_bindings, check_call_arity, compare_f64, compare_runs, evaluate, pending, plan, summarize
+from . import (Rule, assess, check_bindings, check_call_arity, compare_f64, compare_runs,
+               evaluate, pending, plan, select_cases, summarize)
 from ._validation import fields, text
 from .comparison import decode_f64, encode_f64
 
@@ -61,6 +62,11 @@ def dispatch(command, data):
         return result, result["ready"]
     if command == "plan":
         return plan(**fields(data, ("project",), ("changed",))), True
+    if command == "select-cases":
+        fields(data, ("required",), ("only", "retry"))
+        if any(value is None for value in data.values()):
+            raise ValueError("Omit unused case selectors")
+        return select_cases(**data), True
     if command == "workflow":
         result = evaluate(data)
         return result, result["eligible"]
@@ -69,7 +75,8 @@ def dispatch(command, data):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="port2rust", description=__doc__)
-    parser.add_argument("command", choices=("arity", "assess", "compare", "compare-runs", "inventory", "bindings", "pending", "plan", "workflow"))
+    parser.add_argument("command", choices=("arity", "assess", "compare", "compare-runs", "inventory",
+                                            "bindings", "pending", "plan", "select-cases", "workflow"))
     parser.add_argument("request", nargs="?", default="-", help="JSON file, or - for standard input")
     options = parser.parse_args(argv)
     try:
