@@ -37,6 +37,8 @@ For a failing group, [select a reproducer or the union of failed cases](../../do
 
 When several groups need the same build, use [batch preparation](../../docs/regeneration.md#prepare-checks-together) with separate run directories. For a Rust-only change, [check original artifacts](../../docs/runs.md) before rebuilding. Keep the current Rust execution and independent comparison. For two saved candidates, use `compare-runs` on complete records. Matching failures remain failures.
 
+For a long batch, [checkpoint each comparison](../../docs/workflow.md#recover-an-interrupted-comparison) as it finishes. Retain case identities and failed observations. After an interruption, recover the missing and failed cases from the original registry. A shared prefix of matching iterations helps diagnosis but leaves the rest of the calculation unverified.
+
 Run the original and Rust independently on the same inputs. Confirm normal exit, dimensions, event order, units, convergence, iteration counts and retained values. Apply [the numerical contract](../../docs/contracts.md) only to paired finite fields with the project's exact rule. Keep bitwise obligations and undefined behavior separate. Preserve the first difference, including the case, index and operands. Never relax a criterion to advance a progress counter.
 
 Run `python3 -m port2rust assess assessment.json` on the complete plan and one recorded attempt per stage. Inspect stale keys, product differences, missing or repeated cases, failed declarations and blocked prerequisites. Recompare intact observations only when their key and prerequisites still match. Otherwise repeat the affected run. Resume independent work while a dependency remains unresolved.

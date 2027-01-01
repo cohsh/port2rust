@@ -37,6 +37,30 @@ class SelectionTests(unittest.TestCase):
                       runs=[(configuration, [("single", "fail")])])
         self.assertEqual(select_cases(self.required, retry=subset)["cases"], ["single"])
 
+    def test_interruption_retries_missing_and_failed_cases_in_registry_order(self):
+        record = dict(self.retry, runs=[
+            ["second", [["batch", "pass"], ["single", "pass"]]],
+            ["first", [["single", "pass"], ["batch", "fail"], ["empty", "pass"]]],
+        ])
+        self.assertEqual(select_cases(self.required, interrupted=record),
+                         dict(cases=["empty", "batch"], focused=True))
+        with self.assertRaisesRegex(ValueError, "Incomplete case"):
+            select_cases(self.required, retry=record)
+        for runs in ([], record["runs"][:1], [["first", []], ["second", []]]):
+            self.assertEqual(select_cases(self.required, interrupted=dict(record, runs=runs)),
+                             dict(cases=self.required, focused=True))
+
+    def test_interruption_rejects_ambiguous_observations(self):
+        first, second = self.retry["runs"]
+        for change in (dict(cases=["empty"]), dict(configurations=[]),
+                       dict(configurations=["first", "first"]), dict(runs=[first, first]),
+                       dict(runs=[["other", []]]), dict(runs=[["first", [["other", "pass"]]]]),
+                       dict(runs=[["second", second[1] * 2]])):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                select_cases(self.required, interrupted={**self.retry, **change})
+        with self.assertRaises(ValueError):
+            select_cases(**self.example, interrupted=self.retry)
+
     def test_invalid_previous_comparison_is_never_a_full_run(self):
         first, second = self.retry["runs"]
         rows = first[1]

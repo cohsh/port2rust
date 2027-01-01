@@ -1,12 +1,32 @@
 """Run only in an environment suitable for concurrent tests."""
 
+from threading import Event, get_ident
 import unittest
 
-from port2rust import advance, regenerate
+from port2rust import advance, regenerate, run_cases
 from test_regeneration import Adapter
 
 
 class ConcurrentTests(unittest.TestCase):
+    def test_fast_case_is_saved_while_first_case_waits(self):
+        saved = []
+        ready = Event()
+        caller = get_ident()
+
+        def run(name):
+            if name == "slow":
+                self.assertTrue(ready.wait(10))
+            return {"name": name}
+
+        def checkpoint(index, value):
+            self.assertEqual(get_ident(), caller)
+            saved.append((index, value.pop("name")))
+            ready.set()
+
+        cases = run_cases(iter(["slow", "fast"]), run, workers=2, checkpoint=checkpoint)
+        self.assertEqual(saved, [(1, "fast"), (0, "slow")])
+        self.assertEqual(cases, [{"name": "slow"}, {"name": "fast"}])
+
     def test_parallel_evidence_matches_serial(self):
         adapter = Adapter()
         project = adapter.snapshot()
@@ -34,7 +54,6 @@ class ConcurrentTests(unittest.TestCase):
 
     def test_connector_can_release_an_unrelated_frontend(self):
         from hashlib import sha256
-        from threading import Event
 
         adapter = Adapter()
         io = adapter.project["groups"][2]

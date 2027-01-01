@@ -63,7 +63,7 @@ def dispatch(command, data):
     if command == "plan":
         return plan(**fields(data, ("project",), ("changed",))), True
     if command == "select-cases":
-        fields(data, ("required",), ("only", "retry"))
+        fields(data, ("required",), ("only", "retry", "interrupted"))
         if any(value is None for value in data.values()):
             raise ValueError("Omit unused case selectors")
         return select_cases(**data), True

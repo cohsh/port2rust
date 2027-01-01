@@ -2,10 +2,26 @@
 
 import unittest
 
-from port2rust import case_coverage, connect_ready, decode_f64, encode_f64, tally
+from port2rust import case_coverage, connect_ready, decode_f64, encode_f64, run_cases, tally
 
 
 class AdapterTests(unittest.TestCase):
+    def test_checkpoints_survive_a_later_exception(self):
+        saved = {}
+        with self.assertRaises(ZeroDivisionError):
+            run_cases([2, 0, 1], lambda n: 8 // n, checkpoint=saved.__setitem__)
+        self.assertEqual(saved, {0: 4})
+        with self.assertRaisesRegex(ValueError, "checkpoint"):
+            run_cases([], str, checkpoint={})
+        with self.assertRaisesRegex(ValueError, "worker"):
+            run_cases([], str, workers=False)
+        with self.assertRaises(OSError):
+            run_cases([1], str, checkpoint=self.fail_write)
+
+    @staticmethod
+    def fail_write(index, value):
+        raise OSError("storage unavailable")
+
     def test_ordered_connections(self):
         calls = []
         order = [("a", "v2"), ("b", "v1"), ("a", "v1")]

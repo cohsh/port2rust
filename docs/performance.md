@@ -10,6 +10,12 @@ Compare the time to reproduce a discrepancy with a named input, then to recheck 
 
 Batch compatible work in one allocation when the wait dominates. Reuse checked builds and save independent case results as they finish. If one long case exceeds the available window, keep the completed observations and identify missing cases explicitly. Check their identities and coverage before reuse. Do not count an interrupted run as complete.
 
+## Avoid losing a short run behind a long one
+
+Measure the delay between a case finishing and its result reaching persistent storage. An ordered result iterator can hide every later completion behind its first unfinished case. Use [completion checkpoints](workflow.md#recover-an-interrupted-comparison) and keep the final report in registry order. Persist the artifacts needed to validate each result before discarding the case directory. A shared coverage total cannot identify the observations of an interrupted case.
+
+If a build consumes the entire allocation, time the build separately and reuse its verified artifacts where possible. A faster solver can still lengthen the correction cycle if compilation dominates. Record each optimization level as a distinct configuration. For an interrupted numerical run, the last complete iteration with matching observations can help locate a difference. Keep the remaining steps unverified.
+
 ## Reproduce the comparison
 
 The [benchmark](../benchmarks/pipeline.py) needs Python 3.10 or later, GCC, GNU Fortran and rustc. It builds small programs under the process temporary directory. Use a private build area with execution enabled. Use only a trusted baseline because the benchmark imports its Python package.

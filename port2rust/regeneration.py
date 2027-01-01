@@ -61,28 +61,65 @@ def _submit(pool, function, *args):
     return result
 
 
-def _schedule(requests, queue, translate, connect, pool, workers):
-    """Prioritize ready connectors and return results in the requested group order."""
-    running, records = {}, {}
-    remaining = {name: len(keys) for name, keys in requests.items()}
+def _completed(queue, dispatch, workers):
+    """Drain a work queue on the caller's thread. A result can make more work ready."""
+    running = {}
     while queue or running:
         while queue and len(running) < workers:
-            name, key = queue.popleft()
-            if key is None:
-                future = _submit(pool, connect, name)
-            else:
-                future = _submit(pool, translate, name, key)
-            running[future] = name, key
+            task = queue.popleft()
+            running[dispatch(task)] = task
         done, _ = wait(running, return_when=FIRST_COMPLETED)
         for future in done:
-            name, key = running.pop(future)
-            value = future.result()
-            if key is None:
-                records[name] = value
-            else:
-                remaining[name] -= 1
-                if not remaining[name]:
-                    queue.appendleft((name, None))
+            yield running.pop(future), future.result()
+
+
+def _check_callback(checkpoint):
+    if checkpoint is not None and not callable(checkpoint):
+        raise ValueError("Expected a checkpoint callback")
+
+
+def _ordered(items, run, pool, workers, checkpoint):
+    queue = deque(enumerate(items))
+    results = [None] * len(queue)
+
+    def dispatch(task):
+        return _submit(pool, run, task[1])
+
+    for (position, _), value in _completed(queue, dispatch, workers):
+        if checkpoint is not None:
+            checkpoint(position, deepcopy(value))
+        results[position] = value
+    return results
+
+
+def run_cases(items, run, *, workers=1, checkpoint=None):
+    """Save completed observations promptly and return values in input order.
+
+    The optional checkpoint receives the zero-based input position and a copy
+    of the value on the calling thread. The project owns storage and verdicts.
+    """
+    _check_callback(checkpoint)
+    with _pool(workers) as pool:
+        return _ordered(items, run, pool, workers, checkpoint)
+
+
+def _schedule(requests, queue, translate, connect, pool, workers):
+    """Prioritize ready connectors and return results in the requested group order."""
+    def dispatch(task):
+        name, key = task
+        if key is None:
+            return _submit(pool, connect, name)
+        return _submit(pool, translate, name, key)
+
+    records = {}
+    remaining = {name: len(keys) for name, keys in requests.items()}
+    for (name, key), value in _completed(queue, dispatch, workers):
+        if key is None:
+            records[name] = value
+        else:
+            remaining[name] -= 1
+            if not remaining[name]:
+                queue.appendleft((name, None))
     return {name: records[name] for name in requests}
 
 
@@ -168,15 +205,16 @@ def _phase(timings, name):
         timings[name] = timings.get(name, 0.0) + (perf_counter() - start)
 
 
-def advance(project, evidence, adapter, *, workers=1, timings=None):
-    """Run a cycle, optionally retaining elapsed seconds even on an exception."""
+def advance(project, evidence, adapter, *, workers=1, timings=None, checkpoint=None):
+    """Run a cycle. A checkpoint receives a group name and provisional verification record."""
+    _check_callback(checkpoint)
     if timings is not None and (not isinstance(timings, dict) or timings):
         raise ValueError("Pass an empty timing dictionary")
     with _phase(timings, "total"):
-        return _advance(project, evidence, adapter, workers, timings)
+        return _advance(project, evidence, adapter, workers, timings, checkpoint)
 
 
-def _advance(project, evidence, adapter, workers, timings):
+def _advance(project, evidence, adapter, workers, timings, checkpoint):
     """Run missing stages in dependency order, retaining current results and failures."""
     schedule = plan(project)
     groups = schedule["groups"]
@@ -192,6 +230,9 @@ def _advance(project, evidence, adapter, workers, timings):
         run = adapter.verify(name, deepcopy(groups[name]), reuse_observation=stage == "recompare",
                              **options)
         return name, deepcopy(run)
+
+    def save(position, result):
+        checkpoint(*result)
 
     def collect(name, stage, key, record):
         executed.setdefault(name, []).append(stage)
@@ -217,8 +258,8 @@ def _advance(project, evidence, adapter, workers, timings):
                 fresh = [n for n in checks if actions[n][-1] == "verify"]
                 with _phase(timings, "preparation"):
                     prepared = _prepare_checks(adapter, groups, fresh)
-                dispatch = pool.map if pool else map
                 with _phase(timings, "verification"):
-                    for name, run in dispatch(verify, checks):
+                    for name, run in _ordered(checks, verify, pool, workers,
+                                              save if checkpoint is not None else None):
                         collect(name, actions[name][-1], "verification", run)
     return dict(evidence=records, executed=executed, report=_report(results))

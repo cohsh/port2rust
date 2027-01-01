@@ -46,6 +46,8 @@ For a correction, [select a small set of inputs](docs/workflow.md#focus-a-verifi
 
 Run `python3 -m port2rust pending assessment.json` on the current project and recorded evidence. It lists work that can start now and explains why other groups are blocked. Use `changed.paths` in the [plan](docs/planning.md) to find all owners of a mixed list of input and output paths, including those that occur in both roles. The [incremental driver](docs/regeneration.md#resume-a-complete-workflow) runs only missing or outdated stages through a trusted adapter. Independent requests and verification groups can use a shared worker pool.
 
+For long batches, [save completed cases](docs/workflow.md#recover-an-interrupted-comparison) with `run_cases` and select missing or failed inputs with `select_cases(required, interrupted=record)`. Keep diagnostic retries separate from full verification.
+
 ## Use the Python API
 
 ```python

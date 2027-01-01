@@ -52,6 +52,17 @@ class RegenerationTests(unittest.TestCase):
         self.assertFalse(result["eligible"])
         self.assertEqual(regenerate(self.project, None, changed={"sources": ["step.f90"]}), {})
 
+    def test_verification_checkpoint_is_isolated_and_skips_reuse(self):
+        saved = {}
+        result = advance(self.project, {}, self.adapter, checkpoint=saved.__setitem__)
+        for name, row in result["evidence"].items():
+            self.assertEqual(saved[name], row["verification"])
+            saved[name].clear()
+            self.assertTrue(row["verification"])
+        saved.clear()
+        advance(self.project, result["evidence"], self.adapter, checkpoint=saved.__setitem__)
+        self.assertFalse(saved)
+
     def test_difference_is_not_a_write(self):
         self.adapter.files["src/limits.rs"] = b"constant\r\n"
         result = self.run_group()

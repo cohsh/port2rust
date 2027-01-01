@@ -55,6 +55,10 @@ Use the normalized group, including its required cases and keys. Return the [ver
 
 A generation mismatch stops verification of that group. A failed comparison or name check blocks its dependents. Independent groups can still finish. Return a failed verification record for an ordinary scientific mismatch. An exception signals an execution error and aborts the batch. Keep adapter diagnostics for recovery.
 
+## Save completed observations
+
+Pass `checkpoint=save` to `advance` to receive `save(group_name, verification_record)` whenever a fresh verification or a recomparison returns. The caller receives an independent copy before the driver has finished checking the wave or the final snapshot. Use these provisional records for recovery only after verifying their origin and the project snapshot. Reused evidence produces no callback. Exceptions propagate. Within an adapter, [save individual cases](workflow.md#recover-an-interrupted-comparison) when one verification contains several long runs.
+
 ## Choose concurrency
 
 Both `advance` and `regenerate` accept `workers`. The default of one executes callbacks on the calling thread. Select a larger positive integer only when the adapter permits concurrent calls, has separate workspaces and fits the available resources. Account for processes, threads and memory used inside each callback. A single thread pool serves the run. Python threads suit callbacks that wait for separate tools or perform I/O.

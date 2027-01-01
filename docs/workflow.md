@@ -30,7 +30,7 @@ Handwritten files declare their owner and original bindings directly. A signatur
 
 ## Focus a verification run
 
-Keep the original case registry for acceptance. Use `select_cases(required, only=["single"])` to isolate the first difference, or pass a checked previous attempt as `retry`. Omit both selectors for normal execution. The [command example](../examples/select-cases.json) runs with `python3 -m port2rust select-cases examples/select-cases.json`.
+Keep the original case registry for acceptance. Use `select_cases(required, only=["single"])` to isolate the first difference, or pass a checked previous attempt as `retry`. Use `interrupted` to recover missing work as described below. Omit all selectors for normal execution. The [command example](../examples/select-cases.json) runs with `python3 -m port2rust select-cases examples/select-cases.json`.
 
 ```python
 import json
@@ -51,6 +51,38 @@ The adapter verifies the program and revision of the previous report and extract
 * Each run pairs one configuration ID with an array of case and verdict pairs. Use string IDs in JSON. Python also accepts integer and tuple configuration IDs as in [execution coverage](contracts.md#execution-coverage). Every planned configuration must occur once and report every planned input once, with either `pass` or `fail`. A failure in any configuration selects that input once in current registry order.
 * `select_targets(available, requests)` takes an ordered list of unique target names and an iterable of requests. It rejects empty or unknown selections. Compile the returned targets once per compatible build configuration. Execute every original step, including repeated calls to the same program.
 * Explicit selection always sets `focused`, even when every case is selected. Copy it to the group for `evaluate` or the verification record for `assess`. A focused comparison remains incomplete and cannot establish readiness or certify a saved run. Keep diagnostics separate from the full attempt. The CLI's successful selection only means a plan was produced.
+
+## Recover an interrupted comparison
+
+A worker can finish the second input while the first one is still running. Use `run_cases` to save each finished result immediately. The callback runs on the calling thread and receives a zero-based position and an independent copy of the result. Simultaneous completions can arrive in either order. The returned list follows the original input order.
+
+```python
+import json
+from port2rust import run_cases
+
+def compare_batch(cases, compare, stream, workers):
+    def save(index, result):
+        print(json.dumps([index, result]), file=stream, flush=True)
+
+    return run_cases(cases, compare, workers=workers, checkpoint=save)
+```
+
+Open a new, private stream for each attempt on storage that survives the allocation. Keep the expected case list, input identities, configuration and executable digests alongside it. Return an explicit failing result for a scientific mismatch. Exceptions from the work or the writer abort the call. Already written results remain available for diagnosis. Keep large outputs separately and return compact records.
+
+After confirming the attempt and its inputs, pass the original plan and recorded outcomes to `select_cases`. The `select-cases` command accepts the same fields.
+
+```python
+from port2rust import select_cases
+
+required = ["slow", "fast", "failed"]
+record = dict(cases=required, configurations=["base"],
+              runs=[["base", [["fast", "pass"], ["failed", "fail"]]]])
+assert select_cases(required, interrupted=record) == {
+    "cases": ["slow", "failed"], "focused": True
+}
+```
+
+Supply exactly one of `only`, `retry` and `interrupted` for a focused selection. The interrupted record requires the full registry and a nonempty list of expected configurations. Missing observations and failures in any configuration select the case. A missing configuration selects every case. Duplicate or unexpected records are errors. The ordinary `retry` selector still requires complete observations. Neither selector grants verification credit. Use the complete matrix and the original acceptance rules to certify a group.
 
 ## Evaluate independent claims
 

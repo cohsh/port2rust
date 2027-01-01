@@ -99,25 +99,33 @@ def _outcomes(required, records):
     return case_coverage(required, observed), failed
 
 
-def _failed_cases(retry, available):
-    fields(retry, ("cases", "configurations", "runs"))
-    cases = names(retry["cases"])
-    if not set(cases).issubset(available):
-        raise ValueError("Unknown previous case")
-    configurations = [_execution_id(key) for key in sequence(retry["configurations"])]
+def _rerun(record, available, *, interrupted):
+    def missing(coverage, label):
+        if coverage["unexpected"] or coverage["repeated"] or (not interrupted and coverage["missing"]):
+            raise ValueError(f"Incomplete {label} records")
+        return coverage["missing"]
+
+    fields(record, ("cases", "configurations", "runs"))
+    cases = names(record["cases"])
+    if not cases or not set(cases).issubset(available):
+        raise ValueError("Expected known previous cases")
+    if interrupted and set(cases) != set(available):
+        raise ValueError("Expected the full case registry for recovery")
+    configurations = [_execution_id(key) for key in sequence(record["configurations"])]
+    if not configurations or len(set(configurations)) != len(configurations):
+        raise ValueError("Expected distinct configurations")
     seen, failed = [], set()
-    for run in sequence(retry["runs"]):
+    for run in sequence(record["runs"]):
         if len(sequence(run)) != 2:
             raise ValueError("Expected a configuration and its observations")
         seen.append(_execution_id(run[0]))
         coverage, failures = _outcomes(cases, run[1])
-        if not coverage["complete"]:
-            raise ValueError("Incomplete case records")
         failed.update(failures)
-    if not case_coverage(configurations, seen)["complete"]:
-        raise ValueError("Incomplete configuration records")
+        failed.update(missing(coverage, "case"))
+    if missing(case_coverage(configurations, seen), "configuration"):
+        failed.update(cases)
     if not failed:
-        raise ValueError("No failed cases to retry")
+        raise ValueError("No missing or failed cases to retry")
     return failed
 
 
@@ -127,16 +135,21 @@ def _select(available, wanted):
     return [key for key in available if key in wanted]
 
 
-def select_cases(required, *, only=None, retry=None):
+def select_cases(required, *, only=None, retry=None, interrupted=None):
     """Plan fresh executions in registry order. A focused run cannot certify a group."""
     available = names(required)
     if not available:
         raise ValueError("Empty case registry")
-    if only is None and retry is None:
+    selectors = sum(x is not None for x in (only, retry, interrupted))
+    if not selectors:
         return dict(cases=available, focused=False)
-    if only is not None and retry is not None:
-        raise ValueError("Choose either named cases or a retry")
-    wanted = set(names(only)) if only is not None else _failed_cases(retry, available)
+    if selectors != 1:
+        raise ValueError("Choose one case selector")
+    if only is not None:
+        wanted = set(names(only))
+    else:
+        wanted = _rerun(retry if interrupted is None else interrupted, available,
+                        interrupted=interrupted is not None)
     return dict(cases=_select(available, wanted), focused=True)
 
 

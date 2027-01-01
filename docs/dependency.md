@@ -23,13 +23,13 @@ Use the environment's Python for all porting commands, including child processes
 
 ## Declare and check the dependency
 
-Each consumer owns a short declaration, for example in `tools/port2rust_pin.py`. The pin for release 0.3.4 is
+Each consumer owns a short declaration, for example in `tools/port2rust_pin.py`. The pin for release 0.3.5 is
 
 ```python
 from port2rust_runtime import require
 
-PIN = "509f7815d4c5e1627e885b31b4664a6923c6ebdd2ead9467d96c364f92eedda6"
-core = require("0.3.4", PIN, contract=1)
+PIN = "6c17d55ea1dcffc213b5331a60d0164e39eb922f19f96e8e5e9e17e838b8e897"
+core = require("0.3.5", PIN, contract=1)
 ```
 
 Use the resulting module directly. The bootstrap selects the archive next to itself by digest, checks the bytes before import and verifies loaded module origins, version and contract. A missing loader, wrong or missing archive, shadowing or an incompatible contract stops the check. No local implementation or unpinned installation takes over. Keep the interpreter, bootstrap and directory trusted and unchanged during a run.
@@ -49,4 +49,5 @@ From a reviewed release, run `python3 -IB port2rust_runtime.py` without argument
 - `case_coverage(required, observed)` accepts iterable case IDs, including tuples. Its `complete` flag requires a nonempty exact match with no duplicates. It reports missing, unexpected and repeated IDs as sets. Native drivers remain responsible for output validity.
 - [`select_cases` and `select_targets`](workflow.md#focus-a-verification-run) plan a diagnostic run and the executables to build. Pass the returned `focused` flag through to verification records and keep the original requirements intact.
 - [`execution_coverage(required, cases)`](contracts.md#execution-coverage) combines reached item IDs across comparisons for one unit. It separates missing items, items reached only in failures and failed cases. It leaves source status decisions to the adapter.
+- [`run_cases(items, run, workers=1, checkpoint=None)`](workflow.md#recover-an-interrupted-comparison) saves individual observations through a project callback and returns the ordered results.
 - `connect_ready(requests, work, translate, connect, workers=1)` takes a mapping of targets to nonempty request sequences and an ordered iterable of target and request pairs. Request IDs must be hashable and cannot be null. The function checks exact coverage before executing. `translate(target, request)` writes intermediate artifacts in the project's workspace and raises on failure. `connect(target)` consumes them once ready. Results follow target declaration order. It shares the scheduler used by the [in-memory interface](regeneration.md).

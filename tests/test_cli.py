@@ -48,6 +48,11 @@ class CommandTests(unittest.TestCase):
             dict(id="driver:7", declaration="apply", expected=12, actual=11)
         ])
 
+    def test_interrupted_selection_from_stdin(self):
+        record = dict(cases=["a", "b"], configurations=["one"], runs=[["one", [["b", "pass"]]]])
+        status, plan = self.run_json("select-cases", json.dumps(dict(required=record["cases"], interrupted=record)))
+        self.assertEqual((status, plan), (0, dict(cases=["a"], focused=True)))
+
     def test_null_selector_does_not_request_a_full_run(self):
         with patch("sys.stderr", io.StringIO()), self.assertRaises(SystemExit) as err:
             self.run_json("select-cases", '{"required":["single"],"only":null}')
