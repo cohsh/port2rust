@@ -37,6 +37,12 @@ For an isolated difference, continue while each check narrows the cause. When an
 
 Run [`pending` with triage](../../docs/planning.md#prioritize-investigations) after relevant changes or new evidence. Revisit affected notes and reassess the remaining reviews when independent work runs out. Keep failures and affected callers blocked. Never lower tolerances, shrink a required matrix or declare success to clear a backlog. Choose effort according to impact and new information, without fixed percentages or retry limits.
 
+## Choose verification work
+
+Use [the review planner](../../docs/check-order.md) when a backlog spans several units. Refresh the inventory and separate reviewable evidence, untested paths, incompatible profiles and unresolved failures. Prioritize shared correctness risks. Match each remaining path to its controlling condition. Check for fixed options, invalid inputs and uncalled procedures before spending more runs on the same input family.
+
+Use the source checkout's `plan_checks.py` with comparable costs and active assignments. Prefer batches that can bring more original lines to review per unit of effort. Retain successful observations independently when another case fails. After each batch measure the actual new coverage and accepted line count. If neither improves, change the next experiment or audit the existing evidence. Preserve the original acceptance rules and denominator.
+
 ## Qualify, update and resume
 
 For a failing group, [select a reproducer or the union of failed cases](../../docs/workflow.md#focus-a-verification-run). Keep all steps of each selected case and build only the requested targets. Preserve the primary failures and keep optional diagnostics separate. Mark focused evidence explicitly, even if every case failed. Recheck the full affected matrix before acceptance.

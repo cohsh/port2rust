@@ -41,6 +41,8 @@ Each command accepts a JSON file or reads standard input when the file is omitte
 
 ## Resume a port
 
+To choose among independent verification tasks, [order checks for review](docs/check-order.md) with `python3 -IB plan_checks.py examples/maintenance/plan-checks.json`. A check can contribute to several units. The planner accounts for the other checks each unit still needs.
+
 If one discrepancy stops yielding new information, preserve the reproducer, first difference, hypotheses tested and next check. Use [`pending` with triage](docs/planning.md#prioritize-investigations) to see how many callers are waiting and which independent groups can proceed. A deferred failure still blocks its dependents and cannot earn verification credit.
 
 Keep independently testable changes in separate output groups. Use `assess` to identify groups whose prerequisites and own checks passed. A failure in one group leaves independent groups available for integration under the project's release rules.

@@ -1,0 +1,19 @@
+{
+  "snapshot": "cpu-a",
+  "cost_unit": "minutes",
+  "units": [
+    {"id": "assemble", "lines": 900, "needs": ["left", "right"]},
+    {"id": "report", "lines": 600, "needs": ["table"]},
+    {"id": "reader", "lines": 120, "needs": ["missing"]},
+    {"id": "solver", "lines": 4000, "needs": ["restart"]},
+    {"id": "export", "lines": 210, "needs": []}
+  ],
+  "checks": [
+    {"id": "paired", "cost": 3, "covers": ["left", "table"]},
+    {"id": "edge", "cost": 1, "covers": ["right"]},
+    {"id": "full", "cost": 12, "covers": ["left", "right", "table"]},
+    {"id": "open", "cost": 1, "covers": ["missing"]},
+    {"id": "resume", "cost": 8, "covers": ["restart"]}
+  ],
+  "active": ["resume"]
+}
