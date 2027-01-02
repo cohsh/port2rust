@@ -1,0 +1,75 @@
+{
+  "project": {
+    "sources": {
+      "reader.f90": "source-1",
+      "spectrum.f90": "source-1",
+      "mesh.f90": "source-1"
+    },
+    "rules": {},
+    "groups": [
+      {
+        "id": "reader",
+        "depends": [],
+        "inputs": [
+          "reader.f90"
+        ],
+        "outputs": {
+          "src/reader.rs": "rust-1"
+        },
+        "configuration": "serial-1",
+        "policy": "exact-1",
+        "required": [
+          "short-table"
+        ]
+      },
+      {
+        "id": "spectrum",
+        "depends": [
+          "reader"
+        ],
+        "inputs": [
+          "spectrum.f90"
+        ],
+        "outputs": {
+          "src/spectrum.rs": "rust-1"
+        },
+        "configuration": "serial-1",
+        "policy": "exact-1",
+        "required": [
+          "two-levels"
+        ]
+      },
+      {
+        "id": "mesh",
+        "depends": [],
+        "inputs": [
+          "mesh.f90"
+        ],
+        "outputs": {
+          "src/mesh.rs": "rust-1"
+        },
+        "configuration": "serial-1",
+        "policy": "exact-1",
+        "required": [
+          "shifted"
+        ]
+      }
+    ]
+  },
+  "evidence": {
+    "reader": {
+      "verification": {
+        "observation": "77f71e6845795cdd4ac8486911a5eeec8e37a9501422c095236b15c01f9174bd",
+        "verdict": "2e124a16d1a2255869db69e23bef825d2f61138ba73ab3e5011b81b7eb5a43ba",
+        "declarations": "pass",
+        "observed": [
+          [
+            "short-table",
+            "fail"
+          ]
+        ]
+      }
+    }
+  },
+  "triage": {}
+}

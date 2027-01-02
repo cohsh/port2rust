@@ -63,3 +63,60 @@ Run `python3 -m port2rust pending examples/assess.json` with the same input as `
 - `runnable` maps each unblocked group to its ordered stages. `generate` requests a fresh read-only comparison. `verify` requires current independent observations and a declaration check. `recompare` permits a new verdict from intact raw observations only after confirming the original run prerequisites. Repeat the measurement if the observations are unavailable.
 - `review` holds current failures or incomplete attempts. Preserve the first discrepancy. To retry an unchanged stage, archive the attempt in the project's records and omit that stage from the next input. An intentional successful write always requires a fresh generation check.
 - `blocked_by` lists immediate prerequisites. Assign independent groups to separate owners. After collecting records, recompute the remaining work using the full project. A previous success remains usable only for the same keys and exact coverage.
+
+## Prioritize investigations
+
+Use `pending(project, evidence, triage={})` to add a suggested work order. The original two-argument result and the verdicts from `assess` stay unchanged. The optional `triage` input has three fields.
+
+| Field | Meaning |
+| --- | --- |
+| `critical` | IDs of groups with a correctness or safety risk that needs immediate attention. Priority extends to their unresolved prerequisites. |
+| `signals` | Group ID to current identity of external evidence, such as a new diagnostic trace. Keep this identity stable while the evidence is unchanged. |
+| `deferred` | Group ID to a saved investigation note. Keep the original failure in `evidence`. |
+
+The output `triage.order` contains unblocked work. Look up each name in `runnable` or `review`. Address `urgent` items first. Within each urgency level, larger `affected` counts come first, then runnable tasks before reviews, then group ID. The count includes each blocked descendant once per root, even when two paths lead to it. A caller can need several roots, so the counts cannot be added to predict completions.
+
+### Save and resume a difficult case
+
+Run `python3 -m port2rust pending examples/pending.json`. In the [example](../examples/pending.json), a reader mismatch blocks the spectrum. The independent mesh check can start. Exit 1 keeps the failure visible. This example shows how to bind a new note to the review and how to revisit it later.
+
+```python
+import json
+from pathlib import Path
+from port2rust import pending
+
+request = json.loads(Path("examples/pending.json").read_text())
+triage = request["triage"]
+initial = pending(**request)["triage"]
+assert initial["order"] == ["reader", "mesh"]
+triage["deferred"] = {
+    "reader": {
+        "key": initial["review_keys"]["reader"],
+        "reproducer": "short-table with the serial build",
+        "first_difference": "last field on line 3",
+        "tried": {"wrong length": "both readers report four columns"},
+        "next_check": "trace the final field before formatting",
+        "resume_when": "a field trace is available",
+    }
+}
+report = pending(**request)
+assert report["triage"]["order"] == ["mesh"]
+assert report["review"] == ["reader"]
+assert report["blocked_by"] == {"spectrum": ["reader"]}
+assert not report["ready"]
+
+triage["signals"] = {"reader": "field-trace-2"}
+updated = pending(**request)
+assert updated["triage"]["revisit"] == {"reader": "changed"}
+assert updated["triage"]["order"] == ["reader", "mesh"]
+```
+
+For a new investigation, take the exact `triage.review_keys[group]` from the attempt under review. Store it as `key` along with `reproducer`, `first_difference`, `next_check` and `resume_when` as nonempty text. Set `tried` to a nonempty mapping from hypotheses to findings. Use the project's private records for these notes and reference large observations by stable identity. Pass the saved records on each call. The command reads JSON and writes its report to standard output. It never changes the input.
+
+The key binds the planned verdict, recorded attempt, blocked callers and signal for that group. Independent changes and the completion order of distinct cases do not invalidate the note. Keep the old key until the investigation actually advances. Replacing it on each invocation would hide a change.
+
+- `deferred` lists reviews that can wait. They remain in `review`, and their callers remain blocked.
+- `revisit` identifies an unblocked note as `critical` when urgent, or `changed` when the key changes or work needs a fresh stage. The normal stage selection still determines whether to regenerate, verify, recompare or investigate.
+- If all remaining roots are deferred, the highest priority one returns with `no_other_work`. Review the saved findings and look for new evidence before repeating a calculation. A resolved group needs no further work. Archive its note before removing the group from the plan.
+
+The project must update the signal when a condition in `resume_when` occurs outside the recorded plan or evidence. Port2Rust reevaluates on each call. It does not poll, schedule retries or approve releases.

@@ -1,5 +1,7 @@
 """Evidence is invalidated by the plan, never by an adapter's freshness flag."""
 
+from copy import deepcopy
+import json
 import unittest
 
 from port2rust import assess, pending, plan
@@ -12,17 +14,22 @@ def passing_run(group):
                 observed=[[case, "pass"] for case in group["required"]], declarations="pass")
 
 
+def passing_evidence(project):
+    records = {}
+    for name, group in plan(project)["groups"].items():
+        records[name] = dict(verification=passing_run(group))
+        if group["generation"]:
+            records[name]["generation"] = dict(
+                key=group["keys"]["generation"], completed=group["requests"], outputs=group["outputs"],
+                success=True, written=False,
+            )
+    return records
+
+
 class EvidenceTests(unittest.TestCase):
     def setUp(self):
         self.project = example()
-        self.records = {}
-        for name, group in plan(self.project)["groups"].items():
-            self.records[name] = dict(verification=passing_run(group))
-            if group["generation"]:
-                self.records[name]["generation"] = dict(
-                    key=group["keys"]["generation"], completed=group["requests"], outputs=group["outputs"],
-                    success=True, written=False,
-                )
+        self.records = passing_evidence(self.project)
         self.generation = self.records["field"]["generation"]
         self.run = self.records["field"]["verification"]
 
@@ -139,3 +146,115 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(work["runnable"], {"field": ["generate"]})
         self.generation["success"] = False
         self.assertEqual(pending(self.project, self.records)["review"], ["field"])
+
+
+class TriageTests(unittest.TestCase):
+    def setUp(self):
+        self.project = example()
+        self.group = self.project["groups"][1]
+        self.records = passing_evidence(self.project)
+        del self.records["io"]
+        self.run = self.records["field"]["verification"]
+        self.run["observed"][0][1] = "fail"
+        self.note = dict(key=self.work()["triage"]["review_keys"]["field"],
+                         reproducer="scalar replay", first_difference="step 2, first component",
+                         tried={"input order": "indices agree", "rounding mode": "same mode"},
+                         next_check="compare the first update", resume_when="a new trace is available")
+
+    def work(self, **settings):
+        return pending(self.project, self.records, triage=settings)
+
+    def test_deferral_survives_serialization_without_changing_acceptance(self):
+        before = deepcopy(self.records)
+        original = pending(self.project, self.records)
+        self.assertEqual(self.work()["triage"]["order"], ["field", "io"])
+        note = json.loads(json.dumps(self.note))
+        result = self.work(deferred={"field": note})
+        details = result.pop("triage")
+        self.assertEqual(original, result)
+        self.assertEqual(details["order"], ["io"])
+        self.assertEqual(details["deferred"], ["field"])
+        self.assertEqual(details["revisit"], {})
+        self.assertFalse(result["ready"])
+        self.assertEqual(result["review"], ["field"])
+        self.assertEqual(result["blocked_by"], {"step": ["field"]})
+        self.assertEqual(self.records, before)
+
+    def test_reopen_on_new_information_and_reuse_existing_stage_decisions(self):
+        notes = {"field": self.note}
+        self.project["sources"]["io.c"] = "unrelated"
+        self.run["observed"].reverse()
+        self.assertEqual(self.work(deferred=notes)["triage"]["deferred"], ["field"])
+        result = self.work(deferred=notes, signals={"field": "trace-2"})
+        self.assertEqual(result["triage"]["revisit"], {"field": "changed"})
+        self.assertIn("field", result["review"])
+        self.run["results"] = {"scalar": "trace-3", "vector": "unchanged"}
+        self.assertEqual(self.work(deferred=notes)["triage"]["revisit"], {"field": "changed"})
+        del self.run["results"]
+        self.group["policy"] = "changed"
+        result = self.work(deferred=notes)
+        self.assertEqual(result["triage"]["revisit"], {"field": "changed"})
+        self.assertIn("recompare", result["runnable"]["field"])
+        self.project["sources"]["field.c"] = "updated"
+        self.assertEqual(self.work(deferred=notes)["runnable"]["field"], ["generate", "verify"])
+
+    def test_critical_review_precedes_an_independent_runnable_group(self):
+        self.project["groups"].pop(0)
+        del self.records["step"]
+        self.assertEqual(self.work()["triage"]["order"], ["io", "field"])
+        self.assertEqual(self.work(critical=["field"])["triage"]["order"], ["field", "io"])
+
+    def test_generation_failure_does_not_trigger_a_blind_retry(self):
+        del self.records["field"]["verification"]
+        self.records["field"]["generation"]["success"] = False
+        note = dict(self.note, key=self.work()["triage"]["review_keys"]["field"])
+        result = self.work(deferred={"field": note})
+        self.assertEqual(result["triage"]["order"], ["io"])
+        self.assertEqual(result["review"], ["field"])
+        self.assertEqual(result["blocked_by"], {"step": ["field"]})
+
+    def test_diamond_counts_each_caller_once_and_propagates_criticality(self):
+        base = self.project["groups"][0]
+        self.project["groups"].extend((
+            dict(base, id="peer", outputs={"peer.rs": "v1"}),
+            dict(base, id="join", depends=["step", "peer"], outputs={"join.rs": "v1"}),
+        ))
+        notes = {"field": self.note}
+        impact = self.work(deferred=notes)["triage"]
+        self.assertEqual(impact["affected"], {"field": 3, "io": 0})
+        self.assertEqual(impact["revisit"], {"field": "changed"})
+        self.note["key"] = impact["review_keys"]["field"]
+        self.project["groups"].reverse()
+        result = self.work(deferred=notes, critical=["join"])["triage"]
+        self.assertEqual(result["urgent"], ["field"])
+        self.assertEqual(result["revisit"], {"field": "critical"})
+        self.assertEqual(result["order"], ["field", "io"])
+
+    def test_no_other_work_returns_one_issue_to_review(self):
+        io = passing_run(plan(self.project)["groups"]["io"])
+        self.records["io"] = dict(verification=io)
+        io["observed"][0][1] = "fail"
+        other = dict(self.note, key=self.work()["triage"]["review_keys"]["io"])
+        result = self.work(deferred={"field": self.note, "io": other})
+        self.assertEqual(result["runnable"], {})
+        self.assertEqual(result["triage"]["deferred"], ["io"])
+        self.assertEqual(result["triage"]["revisit"], {"field": "no_other_work"})
+        self.assertEqual(result["triage"]["order"], ["field"])
+
+    def test_ready_groups_do_not_reopen_from_old_notes(self):
+        self.run["observed"][0][1] = "pass"
+        self.records["io"] = dict(verification=passing_run(plan(self.project)["groups"]["io"]))
+        result = self.work(deferred={"field": self.note})
+        self.assertTrue(result["ready"])
+        self.assertEqual(result["triage"]["order"], [])
+        self.assertEqual(result["triage"]["revisit"], {})
+
+    def test_reject_ambiguous_or_incomplete_notes(self):
+        for setting in (dict(critical=["unknown"]), dict(critical=["field", "field"]),
+                        dict(signals={"field": ""}), dict(deferred=[]), dict(waive=True)):
+            with self.subTest(setting=setting), self.assertRaises(ValueError):
+                self.work(**setting)
+        for note in ({}, dict(self.note, first_difference=" "), dict(self.note, tried={}),
+                     dict(self.note, tried={"input": ""}), dict(self.note, passed=True)):
+            with self.subTest(note=note), self.assertRaises(ValueError):
+                self.work(deferred={"field": note})

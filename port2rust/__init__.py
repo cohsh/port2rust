@@ -9,7 +9,7 @@ from .regeneration import advance, connect_ready, regenerate, run_cases
 from .runs import compare_runs, reference_reuse
 from .workflow import case_coverage, evaluate, execution_coverage, select_cases, select_targets, summarize_cases
 
-__version__ = "0.3.6"
+__version__ = "0.3.7"
 CONTRACT_VERSION = 1
 
 __all__ = [

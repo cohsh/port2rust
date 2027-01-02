@@ -23,13 +23,13 @@ Use the environment's Python for all porting commands, including child processes
 
 ## Declare and check the dependency
 
-Each consumer owns a short declaration, for example in `tools/port2rust_pin.py`. The pin for release 0.3.6 is
+Each consumer owns a short declaration, for example in `tools/port2rust_pin.py`. The pin for release 0.3.7 is
 
 ```python
 from port2rust_runtime import require
 
-PIN = "c5cd4aac17cb0786b8f1bd84ce31782fe7a0b4d95a6e7a03a004ba6767463887"
-core = require("0.3.6", PIN, contract=1)
+PIN = "ac308fd778954f106f14614f35ebbaebeddae5a51cd607cbcf942d15f0236f94"
+core = require("0.3.7", PIN, contract=1)
 ```
 
 Use the resulting module directly. The bootstrap selects the archive next to itself by digest, checks the bytes before import and verifies loaded module origins, version and contract. A missing loader, wrong or missing archive, shadowing or an incompatible contract stops the check. No local implementation or unpinned installation takes over. Keep the interpreter, bootstrap and directory trusted and unchanged during a run.
@@ -43,6 +43,8 @@ The installer refuses global installation and conflicting files. The same bootst
 From a reviewed release, run `python3 -IB port2rust_runtime.py` without arguments to report the proposed digest. Review changes to the code, contract and notices before changing a consumer pin. Compare the earlier and current tools on identical inputs. Test missing and mismatched archives, isolated imports, progress denominators and failure cases. Roll back the consumer adapter and its pin together.
 
 ## API for existing runners
+
+For an optional investigation order, pass `triage={}` to [`pending`](planning.md#prioritize-investigations). The two-argument call keeps its original response. Store investigation notes separately from the evidence used by `assess` and `advance`.
 
 - `encode_f64` and `decode_f64` convert binary64 words without a decimal round trip. Use [the existing rules](contracts.md) and `compare_f64` for decisions.
 - `tally(rows)` consumes pairs of a hashable bucket and a nonnegative integer weight. It returns each bucket's row count and sum of weights. Group repeated source mappings in the native inventory first.

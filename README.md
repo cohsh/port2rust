@@ -31,7 +31,7 @@ Each command accepts a JSON file or reads standard input when the file is omitte
 | `compare-runs` | [Saved evidence](docs/runs.md) | Compare observations across two checked candidates and distinguish matching failures. |
 | `plan` | [Rule change](examples/plan.json) | [Schedule](docs/planning.md) the affected output groups and compute evidence keys. |
 | `assess` | [Recorded verification](examples/assess.json) | [Check evidence](docs/planning.md#assess-recorded-work) against the current plan and its prerequisites. |
-| `pending` | [Same records](examples/assess.json) | [List independent work](docs/planning.md#find-the-next-independent-tasks), blocked groups and failures awaiting review. |
+| `pending` | [A blocked caller](examples/pending.json) | [Prioritize independent work](docs/planning.md#prioritize-investigations) and revisit a stalled discrepancy when conditions change. This example exits with code 1. |
 | `select-cases` | [Two configurations](examples/select-cases.json) | [Choose inputs](docs/workflow.md#focus-a-verification-run) by name or rerun the union of failures across configurations. |
 | `summarize-cases` | [An uninitialized radius](examples/summarize-cases.json) | [Count agreement](docs/workflow.md#undefined-reference-behavior) across all configurations. The example retains a failed comparison and exits with code 1. |
 | `inventory` | [Two original files](examples/inventory.json) | One verified file out of two accounts for 80 of 100 original lines, even though it maps to two Rust files. |
@@ -40,6 +40,8 @@ Each command accepts a JSON file or reads standard input when the file is omitte
 | `workflow` | [One handwritten group](examples/workflow.json) | Check regeneration where applicable and require an exact match between the planned and observed cases. |
 
 ## Resume a port
+
+If one discrepancy stops yielding new information, preserve the reproducer, first difference, hypotheses tested and next check. Use [`pending` with triage](docs/planning.md#prioritize-investigations) to see how many callers are waiting and which independent groups can proceed. A deferred failure still blocks its dependents and cannot earn verification credit.
 
 Keep independently testable changes in separate output groups. Use `assess` to identify groups whose prerequisites and own checks passed. A failure in one group leaves independent groups available for integration under the project's release rules.
 

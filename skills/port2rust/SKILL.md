@@ -15,7 +15,7 @@ When a port reveals a common defect or repeated cost, correct the owner in Port2
 
 ## Select the next unit of work
 
-1. Start at the requested observable and walk back from its real entry point. If work is open-ended, choose the first missing or failing operation blocking a reproducible input. Check partial mappings for missing branches. Record the original revision, active build, caller and observable before editing. Confirm permitted sources and retain file-specific notices.
+1. Start at the requested observable and walk back from its real entry point. For open-ended work, prioritize risks to shared results and operations that block multiple callers. Check partial mappings for missing branches. Record the original revision, active build, caller and observable before editing. Confirm permitted sources and retain file-specific notices.
 2. Search by operation, state read or updated, units and data layout across the allowed sources. Resolve ambiguous matches using declarations and callers. Reuse the implementation that owns the operation. Keep independent reference calculations separate. Trace includes, macros, module imports, indirect calls, shared storage, initialization and restart paths.
 3. Build the [plan](../../docs/planning.md) from confirmed edges and the existing map. Set the required input, observable, comparison policy and build pairs in advance. Run `python3 -m port2rust plan plan.json`. Update the revision in `project.rules` for each changed rule. The IDs in `changed.rules` only select work. Use `changed.paths` to select all input and output owners of mixed source paths. Use the typed selectors for a specific role. Include all changes. Request the full graph if coverage of the change is uncertain.
 4. Use `python3 -m port2rust pending assessment.json` with the full project and recorded evidence. Start with unblocked groups. Preserve failed attempts for investigation. If the project supplies a trusted adapter, [resume the workflow](../../docs/regeneration.md#resume-a-complete-workflow) with `advance`. Choose concurrent workers only for isolated callbacks. Avoid scheduling the same work in the native runner and Port2Rust.
@@ -28,6 +28,14 @@ When a port reveals a common defect or repeated cost, correct the owner in Port2
 - For C, test signedness, promotions, macro evaluation count, linkage, layout, pointer strides, overlapping arguments and write order. Preserve the original sequence even when a temporary would look simpler. Check reduction order and the original accumulator.
 - For Fortran, resolve kinds, generic calls, lower bounds, column-major strides, optional arguments, saved state, defined elements and caller-visible mutations. Keep original declaration spelling through case-insensitive lookup. Check native ABI boundaries independently.
 - For both, resolve function, argument and local declaration IDs per scope and variant. Run `bindings` on that mapping. Inspect exceptions and missing coverage. Check indexing, operation order, precision, control flow and rounding separately.
+
+## Keep independent work moving
+
+Identify the first divergent operation and its affected callers. A single failure can invalidate shared physics, state or memory access. Mark that risk as critical, correct the common owner and recheck its affected paths. If the scope is uncertain, investigate the shared cause before treating the issue as local.
+
+For an isolated difference, continue while each check narrows the cause. When another attempt would repeat a rejected hypothesis, [save the investigation](../../docs/planning.md#save-and-resume-a-difficult-case) and move to independent work. Keep a minimal reproducer, the first difference, hypotheses and findings, the next discriminating check and a concrete reason to resume. Use the project's private records.
+
+Run [`pending` with triage](../../docs/planning.md#prioritize-investigations) after relevant changes or new evidence. Revisit affected notes and reassess the remaining reviews when independent work runs out. Keep failures and affected callers blocked. Never lower tolerances, shrink a required matrix or declare success to clear a backlog. Choose effort according to impact and new information, without fixed percentages or retry limits.
 
 ## Qualify, update and resume
 

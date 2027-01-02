@@ -58,7 +58,10 @@ def dispatch(command, data):
         return result, not result["mismatches"]
     if command in ("assess", "pending"):
         check = assess if command == "assess" else pending
-        result = check(**fields(data, ("project", "evidence")))
+        fields(data, ("project", "evidence"), ("triage",) if command == "pending" else ())
+        if "triage" in data and data["triage"] is None:
+            raise ValueError("Omit unused triage records")
+        result = check(**data)
         return result, result["ready"]
     if command == "plan":
         return plan(**fields(data, ("project",), ("changed",))), True

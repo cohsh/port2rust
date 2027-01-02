@@ -2,8 +2,8 @@
 
 from collections.abc import Mapping
 
-from ._validation import fields, flag, identities, text
-from .planning import plan
+from ._validation import fields, flag, identities, names, text
+from .planning import _key, plan
 from .workflow import _evaluate, _reproduced
 
 
@@ -105,9 +105,79 @@ def _actions(row, record):
     return actions
 
 
-def pending(project, evidence):
-    """Show work that can start now and identify checks that need attention."""
-    report = assess(project, evidence)
+def _affected(work):
+    """Follow current blockers in plan order. Count each dependent once per root."""
+    roots = {name: {name} for name in (*work["runnable"], *work["review"])}
+    affected = {name: [] for name in roots}
+    for name, parents in work["blocked_by"].items():
+        roots[name] = set().union(*(roots[parent] for parent in parents))
+        for root in roots[name]:
+            affected[root].append(name)
+    return affected
+
+
+def _review_key(group, record, callers, signal):
+    # Parallel completion order is immaterial. The generation request
+    # sequence, on the other hand, is part of the reproduction contract.
+    if "verification" in record:
+        run = record["verification"]
+        ordered = sorted(run["observed"], key=lambda row: row[0])
+        record = dict(record, verification=dict(run, observed=ordered))
+    return _key("review", group["keys"]["verdict"], record, sorted(callers), signal)
+
+
+def _triage(groups, evidence, work, records):
+    """Schedule investigation separately from the requirements for acceptance."""
+    fields(records, (), ("critical", "signals", "deferred"))
+    critical = set(names(records.get("critical", [])))
+    signals = identities(records.get("signals", {}))
+    notes = records.get("deferred", {})
+    if not isinstance(notes, Mapping) or not (critical | signals.keys() | notes.keys()) <= groups.keys():
+        raise ValueError("Expected triage records for known groups")
+    for note in notes.values():
+        fields(note, ("key", "reproducer", "first_difference", "tried", "next_check", "resume_when"))
+        for field in ("key", "reproducer", "first_difference", "next_check", "resume_when"):
+            text(note[field])
+        if not identities(note["tried"]):
+            raise ValueError("Record the hypotheses tested and their findings")
+
+    affected = _affected(work)
+    urgent = {name for name, callers in affected.items()
+              if name in critical or not critical.isdisjoint(callers)}
+    # A changed caller set can turn a local discrepancy into a shared one.
+    keys = {name: _review_key(groups[name], evidence[name], affected[name], signals.get(name))
+            for name in work["review"]}
+    deferred, revisit = [], {}
+    for name in affected:
+        if name not in notes:
+            continue
+        if name in urgent:
+            revisit[name] = "critical"
+        elif notes[name]["key"] != keys.get(name):
+            revisit[name] = "changed"
+        else:
+            deferred.append(name)
+
+    def priority(name):
+        return name not in urgent, -len(affected[name]), name not in work["runnable"], name
+
+    order = sorted(affected.keys() - set(deferred), key=priority)
+    if not order and deferred:
+        # Do not leave an unfinished project with no next step. This is a
+        # prompt for review, never an instruction to repeat a failed run.
+        name = min(deferred, key=priority)
+        deferred.remove(name)
+        revisit[name] = "no_other_work"
+        order.append(name)
+    return dict(order=order, affected={k: len(v) for k, v in affected.items()},
+                urgent=[name for name in order if name in urgent], review_keys=keys,
+                deferred=deferred, revisit=revisit)
+
+
+def pending(project, evidence, *, triage=None):
+    """Find independent tasks and optionally prioritize work using saved investigations."""
+    groups = plan(project)["groups"]
+    report = _assessment(groups, evidence)
     runnable, review, blocked = {}, [], {}
     for name, row in report["groups"].items():
         if row["ready"]:
@@ -120,4 +190,7 @@ def pending(project, evidence):
             review.append(name)
         else:
             runnable[name] = actions
-    return dict(ready=report["ready"], runnable=runnable, review=review, blocked_by=blocked)
+    work = dict(ready=report["ready"], runnable=runnable, review=review, blocked_by=blocked)
+    if triage is not None:
+        work["triage"] = _triage(groups, evidence, work, triage)
+    return work

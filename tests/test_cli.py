@@ -58,6 +58,30 @@ class CommandTests(unittest.TestCase):
             self.run_json("select-cases", '{"required":["single"],"only":null}')
         self.assertEqual(err.exception.code, 2)
 
+    def test_pending_example_defers_only_the_investigation(self):
+        source = (Path(__file__).resolve().parents[1] / "examples/pending.json").read_text()
+        status, initial = self.run_json("pending", source)
+        self.assertEqual(status, 1)
+        request = json.loads(source)
+        schedule = initial["triage"]
+        self.assertEqual(schedule["order"], ["reader", "mesh"])
+        request["triage"]["deferred"] = {
+            "reader": dict(key=schedule["review_keys"]["reader"], reproducer="short-table",
+                           first_difference="line 3", tried={"length": "same number of fields"},
+                           next_check="compare the parsed value", resume_when="trace available")
+        }
+        status, result = self.run_json("pending", json.dumps(request))
+        self.assertEqual(status, 1)
+        self.assertEqual(result["review"], ["reader"])
+        self.assertEqual(result["triage"]["order"], ["mesh"])
+        self.assertEqual(result["triage"]["deferred"], ["reader"])
+        self.assertEqual(result["blocked_by"], {"spectrum": ["reader"]})
+        for command, invalid in (("pending", dict(json.loads(source), triage=None)),
+                                 ("assess", json.loads(source))):
+            with patch("sys.stderr", io.StringIO()), self.assertRaises(SystemExit) as err:
+                self.run_json(command, json.dumps(invalid))
+            self.assertEqual(err.exception.code, 2)
+
     def test_examples(self):
         root = Path(__file__).resolve().parents[1]
         for example in sorted((root / "examples").glob("*.json")):
@@ -69,5 +93,5 @@ class CommandTests(unittest.TestCase):
                     capture_output=True,
                     text=True,
                 )
-                self.assertEqual(result.returncode, int(command == "summarize-cases"), result.stderr)
+                self.assertEqual(result.returncode, int(command in ("summarize-cases", "pending")), result.stderr)
                 self.assertTrue(json.loads(result.stdout))
