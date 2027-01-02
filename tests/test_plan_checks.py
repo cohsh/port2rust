@@ -76,6 +76,27 @@ class CheckPlans(unittest.TestCase):
         data = request([("one", 20, "abc")], [("a", 1, "a"), ("all", 4, "abc")])
         self.assertEqual(plan_checks(data)["batches"][0]["checks"], ["all"])
 
+    def test_focus_precedes_cost_and_includes_a_shared_prerequisite(self):
+        data = request([("large", 9000, "ab"), ("small", 100, "c"), ("helper", 10, "a"),
+                        ("priority", 1, "d"), ("review", 800, "")],
+                       [("shared", 30, "a"), ("large-only", 200, "b"),
+                        ("cheap", 1, "c"), ("safety", 50, "d")],
+                       focus=["large"], critical=["priority"])
+        report = plan_checks(data)
+        self.assertEqual(report["parked"], ["helper", "review", "small"])
+        self.assertEqual(report["review"], [])
+        self.assertEqual(report["batches"], [
+            dict(checks=["safety"], units=["priority"], cost=50, lines=1),
+            dict(checks=["large-only", "shared"], units=["large"], cost=230, lines=9000)])
+        self.assertEqual(report["unused"], ["cheap"])
+
+    def test_no_fallback_to_small_checks_when_focus_is_blocked(self):
+        data = request([("large", 9000, "ab"), ("small", 10, "c")],
+                       [("one", 3, "a"), ("cheap", 1, "c")], focus=["large"])
+        self.assertEqual(plan_checks(data)["batches"], [])
+        self.assertEqual(plan_checks(data)["missing"], {"large": ["b"]})
+        self.assertEqual(plan_checks(dict(data, focus=[]))["parked"], ["large", "small"])
+
     def test_invalid_snapshot(self):
         for data in (request([("u", True, "a")], []),
                      request([("u", 1, "aa")], []),
@@ -83,9 +104,8 @@ class CheckPlans(unittest.TestCase):
                      request([("u", 1, "a")], [("x", 2, "b")]),
                      request([("u", 1, "a")], [("x", 2, "a"), ("x", 3, "a")]),
                      request([("u", 1, "a"), ("u", 2, "a")], []),
-                     request([], [], critical=["unknown"]),
-                     request([], [], active=["unknown"]),
-                     request([], [], blocked=["unknown"]),
+                     *(request([], [], **{key: ["unknown"]})
+                       for key in ("critical", "active", "blocked", "focus")),
                      request([], [], passed=True)):
             with self.subTest(data=data), self.assertRaises(ValueError):
                 plan_checks(data)

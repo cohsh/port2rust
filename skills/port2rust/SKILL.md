@@ -41,6 +41,8 @@ Run [`pending` with triage](../../docs/planning.md#prioritize-investigations) af
 
 Use [the review planner](../../docs/check-order.md) when a backlog spans several units. Refresh the inventory and separate reviewable evidence, untested paths, incompatible profiles and unresolved failures. Prioritize shared correctness risks. Match each remaining path to its controlling condition. Check for fixed options, invalid inputs and uncalled procedures before spending more runs on the same input family.
 
+For a line-weighted backlog, start with the largest unverified original units. Set `focus` from the current inventory before ranking by effort. Keep small helpers in the active plan when they unblock the selected units. If all selected work stalls, move to another eligible large unit and retain the blockers.
+
 Use the source checkout's `plan_checks.py` with comparable costs and active assignments. Prefer batches that can bring more original lines to review per unit of effort. Retain successful observations independently when another case fails. After each batch measure the actual new coverage and accepted line count. If neither improves, change the next experiment or audit the existing evidence. Preserve the original acceptance rules and denominator.
 
 ## Qualify, update and resume

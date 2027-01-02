@@ -42,14 +42,15 @@ def _bundle(wanted, offers, costs):
 
 def plan_checks(request):
     """Estimate a review order for one snapshot. Never infer a passing comparison."""
-    fields(request, ("snapshot", "cost_unit", "units", "checks"), ("active", "blocked", "critical"))
+    fields(request, ("snapshot", "cost_unit", "units", "checks"), ("active", "blocked", "critical", "focus"))
     snapshot, cost_unit = text(request["snapshot"]), text(request["cost_unit"])
     lines, needs = _index(request["units"], "lines", "needs")
     costs, offers = _index(request["checks"], "cost", "covers")
     blocked = set(names(request.get("blocked", [])))
     active = set(names(request.get("active", [])))
     critical = set(names(request.get("critical", [])))
-    if not (blocked | critical) <= lines.keys() or not active <= costs.keys():
+    focus = set(names(request["focus"])) if "focus" in request else set(lines)
+    if not (blocked | critical | focus) <= lines.keys() or not active <= costs.keys():
         raise ValueError("Unknown unit or active check")
     required = set().union(*needs.values())
     if any(not items or not items <= required for items in offers.values()):
@@ -58,9 +59,12 @@ def plan_checks(request):
     available = set().union(*offers.values())
     missing = {k: sorted(v - available) for k, v in needs.items() if v - available}
     waiting = {k: sorted(v & claimed) for k, v in needs.items() if v & claimed}
-    review = sorted((k for k, v in needs.items() if not v and k not in blocked),
+    # Scope the work before comparing costs. An inexpensive unrelated check
+    # must not crowd out the selected units. Shared requirements remain usable.
+    parked = lines.keys() - focus - critical
+    review = sorted((k for k, v in needs.items() if not v and k not in blocked | parked),
                     key=lambda k: (k not in critical, -lines[k], k))
-    excluded = blocked | missing.keys() | waiting.keys()
+    excluded = blocked | parked | missing.keys() | waiting.keys()
     todo = {k: v for k, v in needs.items() if v and k not in excluded}
     for key in active:
         del offers[key]
@@ -84,6 +88,7 @@ def plan_checks(request):
         todo = {k: v - hits for k, v in todo.items() if not v <= hits}
 
     return dict(snapshot=snapshot, cost_unit=cost_unit, review=review, batches=batches, missing=missing,
+                parked=sorted(parked),
                 waiting=waiting, blocked=sorted(blocked), critical=sorted(critical), active=sorted(active),
                 unused=sorted(costs.keys() - selected - active))
 
